@@ -36,6 +36,7 @@ def main() -> None:
     ap.add_argument("--torsion-deg", type=float, default=0.5, help="torsion amplitude, deg (0: off)")
     ap.add_argument("--f-bending", type=float, default=412.0, help="out-of-plane mode frequency, Hz")
     ap.add_argument("--bending-mm", type=float, default=0.02, help="out-of-plane amplitude, mm (0: off)")
+    ap.add_argument("--noise-std", type=float, default=3.0, help="image noise, gray levels (12-bit)")
     ap.add_argument("--exposure-us", type=float, default=0.0, help="exposure time for motion blur, µs (0: none)")
     ap.add_argument("--exact-calibration", action="store_true", help="also write the true calibration")
     args = ap.parse_args()
@@ -62,6 +63,7 @@ def main() -> None:
         f_bending_hz=args.f_bending,
         bending_mm=args.bending_mm,
         exposure_us=args.exposure_us,
+        noise_std=args.noise_std,
     )
     t0 = time.time()
     out = make_demo_dataset(data_root, spec, workspace, args.workers, args.exact_calibration)
