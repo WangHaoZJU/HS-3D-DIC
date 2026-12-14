@@ -1,0 +1,507 @@
+% 编译：xelatex report.tex（运行两次，生成目录和交叉引用）
+\documentclass[11pt,a4paper]{ctexart}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{siunitx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage[most]{tcolorbox}
+\usepackage[section]{placeins}
+\usepackage{tocloft}
+\setlength{\cftbeforesecskip}{0.35em}
+\usepackage[hidelinks]{hyperref}
+
+\sisetup{detect-all, group-digits=integer, group-minimum-digits=5}
+\captionsetup{font=small, labelfont=bf}
+\setlist{itemsep=2pt, topsep=4pt}
+\graphicspath{{figures/}}
+\setlength{\emergencystretch}{2em}
+\setcounter{tocdepth}{1}
+
+% 讲解框：解释概念和"为什么"
+\newtcolorbox{explain}[1]{colback=blue!3, colframe=blue!45!black, boxrule=0.5pt,
+  arc=2pt, left=6pt, right=6pt, top=4pt, bottom=4pt, fonttitle=\bfseries\small,
+  title={#1}, breakable}
+
+\newcommand{\um}{\,\si{\micro\metre}}
+
+\title{铝板（100\,×\,70\,×\,2\,mm）模态与谐响应仿真报告\\[4pt]
+  \large Ansys Workbench 2024 R1}
+\author{HS-3D-DIC 项目}
+\date{2026 年 12 月 14 日}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+本报告用 Ansys Workbench 对声激振实验用的 100\,×\,70\,×\,2\,mm 铝板（6061-T6）做了两项计算：
+（1）放在 4 块软泡沫垫上时的模态分析；（2）板底中心 Ø62\,mm 圆形区域受 40\,Pa 正弦声压时的谐响应分析。
+结果表明：目标模态（第一阶对称弯曲）频率为 \SI{1039.2}{Hz}，与项目自编的板理论脚本（\SI{1041.0}{Hz}）相差 0.2\%；
+泡沫垫使目标模态频率的变化小于 \SI{0.5}{Hz}，可以把板当作自由板；节线位置与板理论相差不超过 0.02\,mm；
+40\,Pa、$Q=100$ 时板端最大振幅为 11.7\um，与解析估算相差约 5\%。
+从频率响应曲线用半功率带宽法读出 $Q=99.8$，与输入值一致，说明这一方法可以直接用于实验测 $Q$。
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+%======================================================================
+\section{目的}
+
+实验计划用喇叭在铝板下方非接触激振，让板在约 1000\,Hz 共振，再用高速立体 DIC 测量振型和振幅（见实验方案 01）。
+方案里的固有频率、节线位置和振幅都来自自编的板理论脚本 \texttt{scripts/plate\_modes.py}。本次仿真用商业有限元软件独立核对，回答四个问题：
+
+\begin{enumerate}
+  \item 泡沫垫支承下，目标模态的频率是多少？泡沫垫会不会明显改变它？
+  \item 节线（振动时不动的线）在哪里？泡沫垫是否真的落在节线上？
+  \item 喇叭产生约 40\,Pa 声压时，板实际能振多大？
+  \item 实验中用“半功率带宽”测品质因数 $Q$ 的方法是否可靠？
+\end{enumerate}
+
+%======================================================================
+\section{基本概念}\label{sec:concepts}
+
+阅读后面的结果之前，需要先理解以下几个概念。
+
+\begin{explain}{2.1　固有频率和模态}
+任何物体都有自己“喜欢”振动的频率，叫\textbf{固有频率}。每个固有频率对应一种特定的振动形状，叫\textbf{振型}。一个固有频率加上它的振型，合称一阶\textbf{模态}。
+
+外界激励的频率等于某个固有频率时，即使激励很小，振动也会变得很大，这就是\textbf{共振}。本实验就是利用共振，用不大的声压让板产生几十微米的振动。
+
+\textbf{模态分析}只计算“在哪些频率共振、共振时是什么形状”，不计算“振多大”。
+\end{explain}
+
+\begin{explain}{2.2　刚体模态和弹性模态}
+\textbf{刚体模态}：板作为一个整体运动，本身不变形，例如在泡沫上整体上下弹跳或左右摇摆。完全自由（悬空）的物体有 6 个刚体模态（3 个平移、3 个转动），频率都是 0。
+
+\textbf{弹性模态}：板本身弯曲或扭转变形。实验关心的是弹性模态。
+
+板放在泡沫上以后，泡沫像很软的弹簧，刚体模态的频率从 0 变成几十 Hz。只要这些频率远低于目标模态（经验上低于 1/10），泡沫对目标模态就几乎没有影响，可以把板当作“自由板”。
+\end{explain}
+
+\begin{explain}{2.3　为什么模态分析里的位移数值没有物理意义}
+模态分析只求振型的\textbf{形状}，形状可以任意放大或缩小。Ansys 按“质量归一化”的数学约定确定振型大小，所以本次模态结果里第 8 阶的最大“位移”显示为 347\,mm。这个数显然不是真实振幅，\textbf{只有各点之间的比值有意义}，比如中心与端部之比。真实振幅必须用谐响应分析来算。
+\end{explain}
+
+\begin{explain}{2.4　节线}
+节线是某一阶模态振动时\textbf{始终不动的线}。节线两侧的位移方向相反：一侧向上时，另一侧向下。
+
+目标模态有两条横跨板宽、略微弯曲的节线。泡沫垫放在节线上，支住板却几乎不被压缩，所以对振动的干扰最小。撒盐实验中，盐粒会被振动“赶”到节线上，形成可见的线条（Chladni 图形）。
+\end{explain}
+
+\begin{explain}{2.5　谐响应分析和模态叠加法}
+\textbf{谐响应分析}计算结构在\textbf{正弦载荷}下的稳态振动：给定载荷的幅值和频率，求每个频率下各点的振幅和相位。本次的载荷是 $p(t)=40\sin(2\pi f t)$\,Pa，频率 $f$ 在 1000--1080\,Hz 之间扫描。
+
+\textbf{模态叠加法}：任何振动都可以看作各阶振型按一定比例叠加。软件先做模态分析得到振型，再算出每个频率下各阶振型的“份量”，叠加得到真实响应。这种方法很快，但要求谐响应和模态分析使用\textbf{完全相同的网格和材料}。所以在 Workbench 中把谐响应拖到模态的“求解”单元上时，工程数据、几何和模型三个单元会自动共享。
+\end{explain}
+
+\begin{explain}{2.6　阻尼比、品质因数 $Q$ 和半功率带宽}
+\textbf{阻尼}是振动能量的损耗，例如材料内摩擦、空气阻力、泡沫吸能。用\textbf{阻尼比} $\zeta$ 或\textbf{品质因数} $Q$ 表示，二者的关系是
+\[ Q = \frac{1}{2\zeta}. \]
+本次取 $\zeta=0.005$，即 $Q=100$。$Q$ 越大，阻尼越小，共振峰\textbf{越高、越窄}。共振时的振幅大约等于静态变形的 $Q$ 倍。
+
+\textbf{半功率带宽法}：在共振曲线上，找出振幅降到峰值 $1/\sqrt{2}\approx0.707$ 倍的两个频率 $f_1$ 和 $f_2$，则
+\[ Q \approx \frac{f_0}{f_2-f_1}, \]
+其中 $f_0$ 是峰值频率。之所以叫“半功率”，是因为振动能量与振幅的平方成正比，$0.707^2=0.5$。实验中正是用这个方法实测 $Q$。
+\end{explain}
+
+\begin{explain}{2.7　相位和“扫掠相”}
+\textbf{相位}表示位移比载荷“晚”多少。以一个周期为 360°：
+\begin{itemize}
+  \item 远低于共振频率时，结构跟着载荷慢慢变形，相位接近 0° 或 180°（取决于测量点和载荷点是同向还是反向运动）；
+  \item 正好共振时，位移比载荷\textbf{滞后 90°}；
+  \item 经过共振峰时，相位快速变化约 180°。
+\end{itemize}
+
+谐响应的云图只能显示\textbf{某一瞬间}的位移，“扫掠相”就是选择哪个瞬间。共振时位移比载荷滞后 90°，所以扫掠相填 0°（载荷最大的瞬间）时，板正好经过平衡位置，显示的位移几乎为零。要看最大变形，扫掠相应填 90°。
+\end{explain}
+
+\begin{explain}{2.8　弹性支撑和基础刚度}
+Workbench 的\textbf{弹性支撑}在选定的面上加一层“弹簧垫”，用来模拟泡沫。强度用\textbf{基础刚度}表示，单位为 N/mm³，意思是“每 mm² 面积、每压缩 1\,mm 需要多少 N”，可以近似取
+\[ \text{基础刚度} \approx \frac{\text{泡沫弹性模量}}{\text{泡沫厚度}}. \]
+软海绵 $E\approx0.05$\,MPa、厚 5\,mm，基础刚度约 0.01\,N/mm³，一块 5\,×\,5\,mm 的垫子相当于 0.25\,N/mm 的弹簧。
+
+注意：弹性支撑\textbf{只有法向刚度，没有阻尼}，也不限制板在水平方向的滑动和转动。
+\end{explain}
+
+%======================================================================
+\section{模型与设置}
+
+\subsection{几何、材料和载荷位置}
+
+板中心为坐标原点，$x$ 沿长边，$y$ 沿短边，底面 $z=0$，散斑面（相机看的一面）$z=2$\,mm。为了能把载荷和支撑只加在局部区域，几何模型的底面被预先切分出两类面（图~\ref{fig:model}）：
+\begin{itemize}
+  \item \textbf{激励区} \texttt{excite\_circle}：中心 Ø62\,mm 圆。Ø62\,mm 是惠威 B3N 喇叭的等效振膜直径，声压主要集中在这个范围内；
+  \item \textbf{泡沫垫} \texttt{foam\_pads}：4 个 5\,×\,5\,mm 方块，中心在 $(\pm30,\pm32)$\,mm，与障板上的泡沫垫定位槽一致。
+\end{itemize}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig1_model.pdf}
+  \caption{板底面的分区与载荷位置（俯视）。橙色圆是声压作用区，绿色方块是泡沫垫，红色虚线是板理论算出的目标模态节线。泡沫垫正好落在节线靠近长边的一段上。}
+  \label{fig:model}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \caption{材料与网格}
+  \begin{tabular}{ll}
+    \toprule
+    项目 & 设置 \\
+    \midrule
+    材料 & Al6061-T6：$E=68.9$\,GPa，$\nu=0.33$，$\rho=2700$\,kg/m³ \\
+    质量 & 37.8\,g \\
+    单元 & 二次四面体，尺寸 1.0\,mm（厚度方向约 2 层） \\
+    网格规模 & \num{199605} 个节点，\num{125874} 个单元 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{explain}{为什么用四面体网格而不是六面体}
+板形状规整，通常可以用“扫掠”生成整齐的六面体网格：把顶面网格沿厚度方向“拉伸”到底面。但这里的底面被切成了 6 块面，和顶面（1 块面）对不上，软件判定“不可扫掠”并报错。因此抑制了扫掠方法，改用二次四面体。只要单元足够小，四面体网格同样准确，§\ref{sec:modal} 中目标模态与自由板结果只差 0.1\,Hz，也说明了这一点。
+\end{explain}
+
+\subsection{分析设置}
+
+\begin{table}[H]
+  \centering
+  \caption{两个分析的设置}
+  \begin{tabular}{ll>{\raggedright\arraybackslash}p{0.62\textwidth}}
+    \toprule
+    分析 & 项目 & 设置 \\
+    \midrule
+    模态（A） & 支承 & 弹性支撑，作用于 \texttt{foam\_pads}，基础刚度 0.01\,N/mm³ \\
+              & 阶数 & 12 阶 \\
+    \midrule
+    谐响应（B） & 方法 & 模态叠加，使用 A 的 12 阶振型 \\
+              & 频率 & 1000--1080\,Hz，线性，160 个间隔（步长 0.5\,Hz） \\
+              & 阻尼 & 常数阻尼比 $\zeta=0.005$（$Q=100$） \\
+              & 载荷 & 压力 40\,Pa（输入 $4\times10^{-5}$\,MPa），法向，作用于 \texttt{excite\_circle}，相位 0° \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+载荷取 40\,Pa 的依据：按实验方案 01 §4.3 的估算，B3N 喇叭用 5--10\,W 驱动、喇叭与板间隙约 10\,mm 时，板底声压约 35--50\,Pa。40\,Pa 是正弦压力的峰值。
+
+%======================================================================
+\section{结果一：模态频率}\label{sec:modal}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{fig2_modes.pdf}
+  \caption{泡沫支承下的前 12 阶模态频率（纵轴为对数坐标）。灰色是刚体模态，蓝色是弹性模态。红色点线是目标频率的 1/10，刚体模态全部在它下面。}
+  \label{fig:modes}
+\end{figure}
+
+\subsection{刚体模态：检查泡沫设置是否正确}
+
+刚体模态的频率可以手算：把 4 块泡沫看作弹簧（每块 $k=0.25$\,N/mm，共 $4k=1.0$\,N/mm），板看作刚体。
+
+\begin{itemize}
+  \item 上下弹跳：$f=\dfrac{1}{2\pi}\sqrt{\dfrac{4k}{m}}=\dfrac{1}{2\pi}\sqrt{\dfrac{1000\ \text{N/m}}{0.0378\ \text{kg}}}=\SI{25.9}{Hz}$；
+  \item 绕 $y$ 轴前后摆（垫块在 $x=\pm30$\,mm）：转动刚度 $4k\,x^2$，转动惯量 $I_y=m(a^2+h^2)/12$，得 $f=\SI{26.9}{Hz}$；
+  \item 绕 $x$ 轴左右摆（垫块在 $y=\pm32$\,mm）：同理，$I_x=m(b^2+h^2)/12$，得 $f=\SI{41.0}{Hz}$。
+\end{itemize}
+
+\begin{table}[H]
+  \centering
+  \caption{刚体模态：Workbench 与手算对比}
+  \begin{tabular}{cccl}
+    \toprule
+    阶次 & Workbench (Hz) & 手算 (Hz) & 运动形式 \\
+    \midrule
+    1--3 & 0，0，0.015 & 0 & 水平滑动和水平转动（弹性支撑没有水平刚度） \\
+    4 & 25.88 & 25.9 & 整体上下弹跳 \\
+    5 & 26.92 & 26.9 & 绕 $y$ 轴前后摆 \\
+    6 & 41.02 & 41.0 & 绕 $x$ 轴左右摆 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+三个非零频率与手算完全一致，说明弹性支撑的位置和刚度设置正确。最高的刚体频率 41\,Hz 只有目标模态的 1/25，远低于 1/10 的经验界限。
+
+\subsection{弹性模态：泡沫对目标模态的影响}
+
+\begin{table}[H]
+  \centering
+  \caption{弹性模态：自由板与泡沫支承对比}
+  \begin{tabular}{clccc}
+    \toprule
+    阶次 & 振型 & 自由板 (Hz) & 泡沫支承 (Hz) & 差值 (Hz) \\
+    \midrule
+    7 & 扭转 & 913.78 & 914.24 & $+0.46$ \\
+    \textbf{8} & \textbf{第一阶对称弯曲（目标）} & \textbf{1039.3} & \textbf{1039.2} & $\mathbf{-0.1}$ \\
+    9 &  & 2134.8 & 2133.1 & $-1.7$ \\
+    10 &  & 2218.5 & 2218.5 & 0 \\
+    11 &  & 2680.4 & 2679.4 & $-1.0$ \\
+    12 &  & 3136.2 & 3134.9 & $-1.3$ \\
+    \bottomrule
+  \end{tabular}
+
+  \smallskip
+  {\small “自由板”一栏是同一天无约束、默认网格的计算结果。}
+\end{table}
+
+\begin{explain}{怎么理解这张表}
+加支撑相当于加弹簧，只会让频率\textbf{升高}。表中有几阶反而降低了 1--2\,Hz，这来自网格的变化：自由板用的是默认网格，泡沫支承用的是 1\,mm 四面体网格。这种网格差别带来的误差约 0.1\%。泡沫的真实影响比网格误差还小，这里分辨不出来。
+
+目标模态只变了 0.1\,Hz，原因在于泡沫垫位于节线上，振动时几乎不被压缩，自然也就几乎不起作用（见 §\ref{sec:nodes}）。
+\end{explain}
+
+目标模态 \SI{1039.2}{Hz}，与板理论脚本（\SI{1041.0}{Hz}）相差 0.2\%，与此前自编的三维有限元（\SI{1039.3}{Hz}）一致。
+
+%======================================================================
+\section{结果二：频率响应}\label{sec:frf}
+
+图~\ref{fig:frf} 是板端短边（$x=50$\,mm）的 $Z$ 向振幅和相位随频率的变化，振幅取整条边的平均值。
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{fig3_frf.pdf}
+  \caption{板端短边的频率响应。上：振幅，灰色虚线标出半功率线和对应的两个频率；下：相位，在共振处穿过 90°。}
+  \label{fig:frf}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \caption{从频率响应数据读出的量}
+  \begin{tabular}{ll}
+    \toprule
+    量 & 值 \\
+    \midrule
+    峰值频率 & 1039.0\,Hz（数据点）；抛物线插值 1039.15\,Hz \\
+    相位等于 90° 处 & 1039.25\,Hz \\
+    峰值振幅（短边平均） & 10.95\um \\
+    半功率点 $f_1$，$f_2$ & 1033.90\,Hz，1044.31\,Hz \\
+    半功率带宽 $f_2-f_1$ & 10.41\,Hz \\
+    $Q=f_0/(f_2-f_1)$ & \textbf{99.8}（输入值 100） \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{explain}{这条曲线说明了什么}
+\begin{enumerate}
+  \item \textbf{半功率带宽法可靠}：从曲线读出的 $Q=99.8$，与输入的 $Q=100$ 一致。实验时用同样的方法从实测曲线读 $Q$，就能知道板的实际阻尼。
+  \item \textbf{只有一个模态起作用}：相位从 173° 平滑降到 8°，峰值处正好穿过 90°。这是单个共振峰的典型特征，说明 1039\,Hz 附近没有其他模态干扰。
+  \item \textbf{低频段相位接近 180°}：远低于共振时，板端和压力方向相反。压力在中心把板往上推，中心向上，两端就向下翻，这正是目标振型“中心与两端反相”的特点。
+  \item \textbf{峰很窄}：$Q=100$ 时峰宽约 10\,Hz；如果实际 $Q=300$，峰宽只有约 3.5\,Hz。实验扫频的步长应不大于峰宽的 1/5，否则容易错过峰顶。
+\end{enumerate}
+\end{explain}
+
+%======================================================================
+\section{结果三：共振时的位移分布}\label{sec:field}
+
+图~\ref{fig:contour} 是 1039\,Hz、扫掠相 90° 时（即板弯曲到最大的瞬间）散斑面的 $Z$ 向位移。这就是 DIC 应该测到的离面位移场。数据的提取方法见 §\ref{sec:method}。
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{fig4_contour.pdf}
+  \caption{1039\,Hz 共振时散斑面的 $Z$ 向位移（单位 µm）。红色向上，蓝色向下；黑线是位移为零的节线。图中数字是几个特征点的位移。}
+  \label{fig:contour}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \caption{特征点的位移（1039\,Hz，扫掠相 90°）}
+  \begin{tabular}{lrl}
+    \toprule
+    位置 $(x,y)$ / mm & 位移 / µm & 说明 \\
+    \midrule
+    短边中点 $(\pm50,0)$ & $-11.72$ & 全场最大值 \\
+    短边上 $(\pm50,\pm20)$ & $-10.92$ & \\
+    角点 $(\pm50,\pm35)$ & $-9.54$ & 沿短边向角点逐渐减小 \\
+    板中心 $(0,0)$ & $+5.54$ & 与端部反相 \\
+    长边中点 $(0,\pm35)$ & $+8.65$ & 正向最大值，比中心还大 \\
+    泡沫垫中心 $(\pm30,\pm32)$ & $+0.23$ & 约为最大值的 2\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{explain}{三个要点}
+\textbf{（1）中心与端部的比值。}中心 / 端部 $=5.54/(-11.72)=-0.473$，与板理论的 $-0.473$ 相同。负号表示两者运动方向相反。
+
+\textbf{（2）为什么长边中点比中心翘得还高？}板沿长边弯成“拱形”时（中间上、两端下），横截面会因为泊松效应自然地向反方向弯曲，于是长边的两侧比中线更高。这叫\textbf{反向弯曲}（anticlastic bending）。用手弯一块橡皮就能看到同样的现象。因此全场离面位移的范围是 $-11.7$ 到 $+8.6$\um，而不是 $-11.7$ 到 $+5.5$\um。
+
+\textbf{（3）频率响应的 10.95\um 和这里的 11.72\um 并不矛盾。}频率响应取的是整条短边的平均值，而短边上的位移从中点的 11.72\um 逐渐减小到角点的 9.54\um，平均下来就是 10.95\um。
+\end{explain}
+
+图~\ref{fig:profiles} 把 Workbench 的位移剖面与板理论振型（按端部振幅对齐）放在一起，两条曲线几乎完全重合。
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.95\textwidth]{fig5_profiles.pdf}
+  \caption{位移剖面。(a) 沿中线 $y=0$；(b) 沿短边 $x=50$。蓝色实线为 Workbench，红色虚线为板理论振型（只在端部对齐一个点，其余各点没有调整）。}
+  \label{fig:profiles}
+\end{figure}
+
+%======================================================================
+\section{结果四：节线位置}\label{sec:nodes}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.62\textwidth]{fig6_nodes.pdf}
+  \caption{目标模态节线的位置。$x>0$ 和 $x<0$ 两侧的结果重合，说明网格和结果都是对称的。绿色方块是泡沫垫，节线从它中间穿过。}
+  \label{fig:nodes}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \caption{节线位置 $|x|$（mm）}
+  \begin{tabular}{ccc}
+    \toprule
+    $y$ / mm & Workbench & 板理论 \\
+    \midrule
+    0（板中线） & 25.50 & 25.50 \\
+    10 & 26.07 & 26.07 \\
+    20 & 27.66 & 27.67 \\
+    32（泡沫垫中心） & 30.50 & 30.52 \\
+    35（长边） & 31.29 & 31.31 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+两者相差不超过 0.02\,mm。泡沫垫中心 $x=30$\,mm 与节线（30.50\,mm）只差 0.5\,mm，那里的位移只有 0.23\um，约为最大值的 2\%。这就是泡沫对目标模态几乎没有影响的根本原因。
+
+实验方案 01 §6.3 的撒盐检查（盐粒应聚成两条略弯的横向节线，$|x|\approx25$--31\,mm）和障板上的泡沫垫槽位置都不需要修改。
+
+%======================================================================
+\section{与解析估算的对比和振幅换算}
+
+实验方案 01 §4.3 用模态理论估算振幅：
+\[ w_{\text{end}} = \frac{Q\int p\,\varphi\,\mathrm{d}A}{\omega^2\,\rho h\int\varphi^2\,\mathrm{d}A}, \]
+其中 $\varphi$ 是振型。按此估算，Ø62\,mm 作用区、20\,Pa、$Q=100$ 时端部为 5.6\um，换算到 40\,Pa 为 11.2\um。Workbench 得到 11.72\um，两者相差约 5\%。
+
+\begin{explain}{振幅和什么成正比}
+从上面的公式可以看出，共振振幅与\textbf{压力 $p$} 成正比，也与\textbf{品质因数 $Q$} 成正比。按本次结果，端部振幅约为
+\[ w_{\text{end}} \approx 0.29\ \text{µm/Pa}\times p\times\frac{Q}{100}. \]
+压力取决于喇叭功率和间隙，$Q$ 只能实测。所以实验时先测 $Q$，再决定用多大功率。
+\end{explain}
+
+\begin{table}[H]
+  \centering
+  \caption{端部振幅估计（按本次结果线性换算）}
+  \begin{tabular}{ccc}
+    \toprule
+    板底压力 & $Q=100$ & $Q=300$ \\
+    \midrule
+    35\,Pa（约 5\,W） & 10\um & 31\um \\
+    50\,Pa（约 10\,W） & 15\um & 44\um \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+这与实验方案 01 的结论“5--10\,W 时端部约 10--40\um”一致。
+
+%======================================================================
+\section{结论}
+
+\begin{enumerate}
+  \item \textbf{目标模态频率 \SI{1039.2}{Hz}}。Workbench、板理论脚本和自编三维有限元三者相差不超过 0.2\%。
+  \item \textbf{泡沫垫支承可以当作自由边界}：刚体模态不高于 41\,Hz，只有目标频率的 1/25；目标模态频率变化小于 0.5\,Hz。
+  \item \textbf{节线位置得到确认}：板中线处 $|x|=25.5$\,mm，长边处 31.3\,mm，与板理论相差不超过 0.02\,mm。泡沫垫距节线 0.5\,mm，所在位置的振幅只有最大值的 2\%。
+  \item \textbf{振幅}：40\,Pa、$Q=100$ 时端部最大 11.7\um，中心 $+5.5$\um（反相），长边中点 $+8.6$\um。与解析估算相差约 5\%。
+  \item \textbf{测 $Q$ 的方法可靠}：用半功率带宽从频率响应读出 $Q=99.8$，与输入值一致。
+  \item \textbf{对实验的建议}：扫频步长不大于峰宽的 1/5（$Q$ 高时用 0.5\,Hz 或更细）；在 950--1100\,Hz 范围内找峰，原因见 §\ref{sec:limits}。
+\end{enumerate}
+
+%======================================================================
+\section{模型的局限}\label{sec:limits}
+
+仿真是理想条件下的结果，以下因素没有计入：
+
+\begin{itemize}
+  \item \textbf{频率偏差}：板的固有频率与厚度成正比，2\,mm 板常见公差 $\pm0.05$\,mm 就会带来约 $\pm26$\,Hz 的偏差，这是最主要的不确定因素。其次是实际材料参数、散斑漆的附加质量和空气的附加质量，都会让实测频率与 1039\,Hz 有差别。建议实验前用千分尺测量板厚，扫频范围放宽到 950--1100\,Hz。
+  \item \textbf{阻尼}：$Q=100$ 是假设值。弹性支撑没有阻尼，而真实泡沫会吸收一部分能量。
+  \item \textbf{声压分布}：假设声压在 Ø62\,mm 圆内均匀、同相，圆外为零。没有考虑板对声波的反射、板边漏声以及喇叭背面声波的影响。
+\end{itemize}
+
+%======================================================================
+\section{数据与处理方法}\label{sec:method}
+
+\subsection{原始导出文件}
+
+原始文件在 \texttt{hardware/plate/} 中：
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{>{\ttfamily}l >{\raggedright\arraybackslash}p{0.62\textwidth}}
+    \toprule
+    \normalfont 文件 & 内容和说明 \\
+    \midrule
+    plate\_100x70x2\_split.step & 底面分区的几何模型（本次计算用） \\
+    Ansys.pdf & Mechanical 自动报告。设置和数值表格完整，但图片缺失（打印时没有带上图片文件夹） \\
+    file.txt & 频率响应：频率、振幅、相位、实部、虚部（GBK 编码，表头占两行） \\
+    定向变形.txt & 1039\,Hz 各节点 $Z$ 向位移，\textbf{只有节点号，没有坐标}，不能单独使用 \\
+    定向.stl & 1039\,Hz 时变形后的表面网格，变形放大了约 520 倍 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{从 STL 提取位移场}
+
+因为节点位移文件缺少坐标，§\ref{sec:field}、§\ref{sec:nodes} 的位移场改由 STL 文件提取。STL 记录的是\textbf{放大 $S$ 倍后}的变形表面，提取分三步：
+
+\begin{enumerate}
+  \item \textbf{取上表面}：只保留法向朝上的三角形顶点，共约 3 万个点。
+  \item \textbf{求放大倍数}：上表面原本在 $z=2$\,mm，变形后 $z_d=2+S\,w$。用 Mechanical 报告中的全场最大位移（8.6495\um）和最小位移（$-11.722$\um）分别算出 $S=520.5$ 和 $520.7$，取平均 $S=520.6$。于是 $w=(z_d-2)/S$。
+  \item \textbf{修正面内坐标}：板弯曲时，上表面的点除了上下移动，还会随截面转动发生微小的水平移动 $u_x\approx-\frac{h}{2}\,\frac{\partial w}{\partial x}$。这个水平移动也被放大了 $S$ 倍，所以端部的点看起来伸到了 $x=50.27$\,mm。由于 $S\,\partial w/\partial x=\partial z_d/\partial x$，可以直接修正：
+  \[ x = x_d + \frac{h}{2}\,\frac{\partial z_d}{\partial x}, \qquad y = y_d + \frac{h}{2}\,\frac{\partial z_d}{\partial y}. \]
+  修正后，点云的范围是 $x\in[-50.001,\,50.001]$\,mm、$y\in[-35.000,\,35.000]$\,mm，与板的真实尺寸一致，说明修正有效。
+\end{enumerate}
+
+处理脚本 \texttt{make\_figures.py} 与本报告放在同一目录，处理后的数据在 \texttt{data/} 中：
+\begin{itemize}
+  \item \texttt{freq\_response.csv}：频率响应（UTF-8）；
+  \item \texttt{top\_surface\_w.csv}：散斑面位移场；
+  \item \texttt{node\_line\_fem.csv}：节线位置。
+\end{itemize}
+
+\begin{explain}{下次导出时可以更简单}
+在 Mechanical 中选择 \textbf{文件 → 选项 → 导出 → 文本文件}，把\textbf{包括节点位置}设为“是”，导出的位移文本就会带上每个节点的 $x,y,z$ 坐标，不必再从 STL 反推。
+
+另外，本次谐响应的结果文件有 16.9\,GB。如果只关心位移，可以在谐响应的\textbf{分析设置 → 输出控制}里关闭应力和应变的输出，以节省服务器磁盘。
+\end{explain}
+
+%======================================================================
+\appendix
+\section{复现步骤（中文界面）}
+
+\begin{enumerate}
+  \item \textbf{材料}：在工程数据中复制“铝合金”，改名为 Al6061-T6，填写 $E=68900$\,MPa、$\nu=0.33$、$\rho=2.7\times10^{-6}$\,kg/mm³。
+  \item \textbf{几何}：右键“几何结构”→ 导入几何模型 → \texttt{plate\_100x70x2\_split.step}。
+  \item \textbf{命名选择}：在底面用面选择过滤器，选中 4 个小方块建 \texttt{foam\_pads}，选中中心圆建 \texttt{excite\_circle}。\textbf{名称要用英文}：中文名在求解器中会被替换成相同的符号，导致“命名选择同名”的警告。
+  \item \textbf{网格}：插入“几何体尺寸调整”，选中整块板，单元尺寸 1\,mm。不要用扫掠方法，会报“非扫掠几何体具有扫掠方法控制”。
+  \item \textbf{模态}：插入“弹性支撑”→ \texttt{foam\_pads}，基础刚度 0.01\,N/mm³；分析设置中最大模态阶数 12；求解。
+  \item \textbf{谐响应}：在项目原理图中，把工具箱里的“谐波响应”拖到模态系统的“求解”单元上。
+  \item \textbf{谐响应分析设置}：范围 1000--1080\,Hz，求解方案间隔 160；阻尼控制中，“阻尼由……进行定义”选“阻尼比率”，阻尼比率填 0.005。
+  \item \textbf{压力}：右键“谐波响应”→ 插入 → 压力；范围限定方法选“命名选择”→ \texttt{excite\_circle}；大小 $4\times10^{-5}$\,MPa；求解。
+  \item \textbf{频率响应}：右键谐响应的“求解”→ 插入 → 频率响应 → 变形；用边选择过滤器选 $x=50$ 处上表面的短边；方向 $Z$ 轴。
+  \item \textbf{位移云图}：插入 → 变形 → 定向；方向 $Z$ 轴，频率 1039\,Hz，\textbf{扫掠相 90°}。
+\end{enumerate}
+
+\section{Workbench 原始截图}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\textwidth]{wb_screenshot_modal.png}
+  \caption{模态频率（泡沫支承）：左为柱状图，右为频率表。}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\textwidth]{wb_screenshot_frf.png}
+  \caption{频率响应（板端短边平均）。上：振幅，纵轴为对数坐标；下：相位。}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{wb_screenshot_uz.png}
+  \caption{1039\,Hz、扫掠相 90° 的 $Z$ 向位移云图（单位 mm）。图中的变形是放大显示的。}
+\end{figure}
+
+\end{document}
