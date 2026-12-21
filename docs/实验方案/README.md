@@ -10,10 +10,11 @@
 | [02_障板3D打印与安装.md](02_障板3D打印与安装.md) | 障板尺寸、打印前检查、打印设置、安装和光学平台固定 |
 | [03_散斑制备.md](03_散斑制备.md) | 散斑尺寸与 mm/px 的关系、喷漆材料与步骤、质量验收、布光、附加质量 |
 | [04_Workbench仿真报告/report.pdf](04_Workbench仿真报告/report.pdf) | Ansys 2024 R1 仿真报告（LaTeX 源文件 `report.tex`）：泡沫支承模态、40 Pa 谐响应振幅、节线位置，与板理论对比；含概念讲解和复现步骤 |
+| [05_远心镜头端面测频实验.md](05_远心镜头端面测频实验.md) | 单独实验：一台高速相机 + 远心镜头对准短边端面做单目 2D-DIC，用自由衰减和扫频测目标模态的固有频率和 Q 值 |
 
 相关：
 
-- 计算脚本：`scripts/plate_modes.py`
+- 计算脚本：`scripts/plate_modes.py`；端面测频处理：`scripts/endface_vibration.py`
 - 障板模型与图纸：`hardware/baffle/`
 - 刚性靶定频验证：[../E3_1kHz_Validation_Plan.md](../E3_1kHz_Validation_Plan.md)
 
