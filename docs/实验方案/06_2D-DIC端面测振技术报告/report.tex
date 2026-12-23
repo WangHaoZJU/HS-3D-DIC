@@ -1,0 +1,355 @@
+% 编译：latexmk -xelatex report.tex
+% 初稿。红色【待补充】处需要实验人员填写，附录 A 有汇总清单。
+\documentclass[11pt,a4paper]{ctexart}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx,booktabs,array,amsmath,amssymb,siunitx,float,caption,enumitem,xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage[section]{placeins}
+\usepackage{tocloft}
+\setlength{\cftbeforesecskip}{0.35em}
+\usepackage[hidelinks]{hyperref}
+\sisetup{detect-all, group-digits=integer, group-minimum-digits=5}
+\captionsetup{font=small, labelfont=bf}
+\setlist{itemsep=2pt, topsep=4pt}
+\graphicspath{{figures/}}
+\setlength{\emergencystretch}{2em}
+\setcounter{tocdepth}{1}
+
+\newtcolorbox{explain}[1]{colback=blue!3, colframe=blue!45!black, boxrule=0.5pt,
+  arc=2pt, left=6pt, right=6pt, top=4pt, bottom=4pt, fonttitle=\bfseries\small, title={#1}, breakable}
+\newcommand{\todo}[1]{\textcolor{red}{【待补充：#1】}}
+\newcommand{\um}{\,\si{\micro\metre}}
+
+\title{铝板端面振动的单目 2D-DIC 测量技术报告\\[4pt]\large 1001\,Hz 声激振，4000\,fps（初稿）}
+\author{HS-3D-DIC 项目\quad \todo{实验人员}}
+\date{实验日期：2026 年 12 月 17 日\qquad 报告日期：2026 年 12 月 21 日}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+用一台高速相机和远心镜头，对着 100\,×\,70\,×\,2\,mm 铝板的短边端面拍摄，再用单目二维数字图像相关（2D-DIC）测量端面的上下振动。铝板由喇叭在下方以 \SI{1001}{Hz} 正弦波激振，相机帧率 \SI{4000}{fps}、曝光 60\,\si{\micro\second}。主要结果如下：
+（1）测得端面振动频率为 \SI{1001.00}{Hz}，与激励频率一致；
+（2）稳态振幅平均为 \SI{20.75}{px}，画面内 7 个测点的振幅相差不超过 0.4\%，相位相差不超过 0.3°，端面做整体上下平移；
+（3）静态录像在 \SI{1001}{Hz} 处的读数约为 \SI{0.00001}{px}，振动信号远高于噪声；
+（4）由录像开头的过渡过程估计，铝板固有频率约为 \SI{998.7}{Hz}，品质因数 $Q$ 约为 450--600（粗略值）。固有频率比有限元结果 \SI{1039.2}{Hz} 低 3.9\%。
+振幅目前以像素为单位，比例尺标定后可换算为实际长度。
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+%======================================================================
+\section{目的}
+
+铝板声激振实验（见实验方案 01）最终要用双目 DIC 测量约 \SI{1000}{Hz} 的振型和振幅。本次实验先用一套更简单的单目装置测量端面，回答三个问题：
+\begin{enumerate}
+  \item 相机和 DIC 程序能不能测准约 \SI{1}{kHz} 的振动？
+  \item 端面振动有多大，是什么形式？
+  \item 铝板的实际固有频率与仿真差多少？
+\end{enumerate}
+
+%======================================================================
+\section{测量原理}
+
+\begin{explain}{2D-DIC 怎样测位移}
+在被测表面做出随机的黑白图案（\textbf{散斑}）。取一帧作为\textbf{参考帧}，在上面划出小方块（\textbf{子区}），再到其他帧里寻找灰度图案最相似的位置。子区移动了多少像素，就是该点的位移。通过灰度插值，精度可以远高于 1 个像素。
+\end{explain}
+
+单目 2D-DIC 只能测量平行于相机靶面的位移。本实验让相机\textbf{正对铝板的短边端面}，铝板的上下（离面）振动在画面里就是图案的上下移动，因此一台相机就够。远心镜头的放大倍率几乎不随物距变化，铝板前后的微小移动不会被误当成位移。
+
+\begin{explain}{为什么激励频率不等于固有频率}
+用正弦波持续激振时，铝板稳定后总是以\textbf{激励频率}振动。所以稳态录像里的 \SI{1001}{Hz} 只说明铝板跟随激励，\textbf{不能}说明固有频率是 \SI{1001}{Hz}。
+
+激励刚接通或改变时情况不同：铝板除了跟随激励，还会以自己的固有频率振动一小段时间，并逐渐衰减。这段过程里含有固有频率和阻尼的信息，本报告据此估计固有频率（§\ref{sec:transient}）。
+\end{explain}
+
+%======================================================================
+\section{实验装置}
+
+\subsection{总体布置}
+
+实验装置如图~\ref{fig:photo}，各部分的关系见图~\ref{fig:setup}。铝板放在 4 块软泡沫垫上，喇叭装在下方的 3D 打印障板中，以声压激振，与铝板不接触。障板固定在位移台上，位移台装在光学平台上，用来调节铝板相对镜头的位置。相机和远心镜头正对贴有散斑纸的短边端面，LED 光源在相机一侧的上方，斜向下照亮端面。
+
+\begin{figure}[H]\centering
+  \includegraphics[width=\linewidth]{fig1_photo.pdf}
+  \caption{实验装置照片。左上小图为铝板近景，短边端面上贴有散斑纸；左下小图为装在障板下方的喇叭。}\label{fig:photo}
+\end{figure}
+
+\begin{figure}[H]\centering
+  \includegraphics[width=0.86\linewidth]{fig1_setup.png}
+  \caption{装置示意图（侧视，不按比例）。}\label{fig:setup}
+\end{figure}
+
+\subsection{设备与参数}
+
+表~\ref{tab:params} 中，相机型号、帧率、曝光、帧数和触发时间读自相机导出的头文件，镜头型号读自装置照片中的标签，其余来自实验方案或待补充。
+
+\begin{table}[H]\centering\small
+  \caption{设备与参数}\label{tab:params}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{12.6cm}@{}}
+    \toprule
+    项目 & 内容 \\ \midrule
+    铝板 & 100\,×\,70\,×\,2\,mm，方案材料为 6061-T6；\todo{实测厚度，确认材料} \\
+    支承 & 4 块软泡沫垫，方案位置为节线附近的 $(\pm30,\pm32)$\,mm；\todo{泡沫材质、厚度、实际位置} \\
+    散斑 & 端面粘贴打印的散斑纸；从照片看，散斑纸沿短边端面全长粘贴；\todo{纸张类型、粘贴方式、纸条尺寸} \\
+    激振 & 信号发生器 Tektronix AFG3022C → TPA3116 功放 → 惠威 B3N 喇叭（8\,Ω） \\
+    激励信号 & 正弦波，\SI{1001}{Hz}；\todo{AFG 输出幅值、功放供电电压、音量档位} \\
+    障板 & 3D 打印，板面 160\,×\,120\,mm，中心孔 Ø75\,mm，固定在位移台上 \\
+    相机 & Phantom v2512，1280\,×\,800\,px，像元 28\um（厂家参数），导出为 8 位 TIFF \\
+    镜头 & 远心镜头，标签可见部分为 WWK40-100，按同系列命名规则推断为 4 倍、工作距离 100\,mm；\todo{确认完整型号、放大倍率、工作距离} \\
+    照明 & LED 光源，位于相机一侧上方；\todo{型号、供电方式} \\
+    帧率、曝光 & \SI{4000}{fps}，60\,\si{\micro\second} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{录像}
+
+\begin{table}[H]\centering\small
+  \caption{用于分析的录像}\label{tab:clips}
+  \begin{tabular}{@{}lllll@{}}
+    \toprule
+    录像 & 触发时间 & 帧数 & 时长 & 说明 \\ \midrule
+    静态 & 16:39:44 & 4001 & \SI{1.00}{s} & 无激振；\todo{功放是否开着} \\
+    \SI{1001}{Hz} & 16:53:51 & 9001 & \SI{2.25}{s} & 从触发后第 3000 帧（\SI{0.75}{s}）开始保存 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{explain}{\SI{4000}{fps} 够不够}
+要测 \SI{1001}{Hz}，帧率至少要大于它的 2 倍。\SI{4000}{fps} 时每个周期约有 4 帧，满足要求。因为 4000 不是 1001 的整数倍，每个周期的采样位置会慢慢错开，几千帧合起来能覆盖整个周期，见图~\ref{fig:wave}(b)。
+
+但每个周期只有 4 个点，不一定刚好拍到最高点，所以\textbf{不能直接用逐帧位移的最大值当振幅}，要用正弦拟合。
+\end{explain}
+
+%======================================================================
+\section{数据处理}\label{sec:method}
+
+\subsection{DIC 计算}
+
+用项目自编程序 \texttt{scripts/endface\_vibration.py} 计算。7 个子区沿端面排成一行，如图~\ref{fig:subsets}，参数见表~\ref{tab:dic}。
+
+\begin{figure}[H]\centering
+  \includegraphics[width=0.86\linewidth]{fig2_subsets.png}
+  \caption{子区布置：7 个 101\,×\,101\,px 的子区。图为 \SI{1001}{Hz} 录像的第 0 帧（参考帧），亮度已增强。}\label{fig:subsets}
+\end{figure}
+
+\begin{table}[H]\centering\small
+  \caption{DIC 参数}\label{tab:dic}
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    参数 & 取值 \\ \midrule
+    子区大小、间距 & 101\,×\,101\,px，间距 100\,px \\
+    算法 & IC-GN（反向组合高斯–牛顿），一阶形函数 \\
+    灰度插值 & 五次 B 样条 \\
+    参考帧 & 每段录像各自的第 0 帧 \\
+    有效判据 & 迭代收敛，且匹配误差 ZNSSD $\le0.4$ \\
+    初值 & 每帧先用行平均灰度曲线估计整体上下移动量（搜索范围 $\pm50$\,px） \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+最后一项是针对本次数据增加的。端面相邻两帧最多移动约 \SI{38}{px}，直接用上一帧的结果作初值时，大部分子区会跟丢；加入整体移动量估计后，有效率为 99.4\%。
+
+\subsection{振幅和频率}\label{sec:fit}
+
+把 7 个子区的位移平均，对稳态段做最小二乘正弦拟合：
+\[ y(t)=y_0+a\cos(2\pi ft)+b\sin(2\pi ft),\qquad A=\sqrt{a^2+b^2}. \]
+$A$ 就是振幅，即从中间位置到最高点的距离；最高点到最低点的总行程是 $2A$。录像前 2500 帧（\SI{0.625}{s}）振幅仍在变化，稳态分析只用此后的 6501 帧。
+
+%======================================================================
+\section{结果}
+
+\subsection{静态噪声}
+
+静态录像全部子区都有效。平均位移的标准差为 \SI{0.047}{px}，主要是低于约 \SI{150}{Hz} 的缓慢晃动，来源可能是平台、相机支架或空气流动，本次未查明。逐帧随机噪声只有约 \SI{0.004}{px}，\SI{1001}{Hz} 处的读数约为 \SI{0.00001}{px}。
+
+\subsection{稳态振动}
+
+\begin{table}[H]\centering\small
+  \caption{\SI{1001}{Hz} 稳态结果}\label{tab:steady}
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    项目 & 结果 \\ \midrule
+    拟合频率 & \SI{1001.001}{Hz} \\
+    平均振幅 $A$ & \textbf{\SI{20.75}{px}}（总行程约 \SI{41.5}{px}） \\
+    7 个子区的振幅范围 & 20.72--20.80\,px（相差 0.35\%） \\
+    7 个子区的相位范围 & 相差 0.22° \\
+    每 50\,ms 一段的振幅 & 从 21.26\,px 缓慢降到 20.43\,px \\
+    有效率（整段录像） & 99.4\%；404 个无效点都在子区 3 和 4，每帧至少有一个子区有效 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]\centering
+  \includegraphics[width=\linewidth]{fig3_waveform.png}
+  \caption{稳态波形。(a) 取其中 6 个周期，每个周期约 4 个测量点；(b) 把稳态的全部帧按相位叠在一起，测量点都落在正弦曲线附近。}\label{fig:wave}
+\end{figure}
+
+\begin{figure}[H]\centering
+  \includegraphics[width=0.9\linewidth]{fig5_spectrum.png}
+  \caption{位移频谱（对数坐标）。\SI{1001}{Hz} 峰比其他成分大约 200 倍以上。}\label{fig:spec}
+\end{figure}
+
+图~\ref{fig:spec} 中另有两处小峰。\SI{92}{Hz} 处约 \SI{0.10}{px}，静态录像里没有这么大的对应峰，原因未查明。\SI{1998}{Hz} 处约 \SI{0.07}{px}，为主峰的 0.3\%，与 \SI{2002}{Hz}（激励频率的 2 倍）因采样折返到 $4000-2002=\SI{1998}{Hz}$ 的位置相符，说明有很弱的二次谐波，其来源可能是激励、铝板或测量过程本身。
+
+\subsection{位移云图与振动形式}
+
+为了看清整个面的运动，另外用 81\,×\,81\,px 的子区布置了 $12\times33$ 个密集测点，从稳态段挑选 24 帧，按振动相位排成一个周期。这些帧来自\textbf{不同的振动周期}，拼起来相当于慢放。图~\ref{fig:maps} 是其中四个时刻，完整动画见附件 \texttt{endface\_motion.gif}。
+
+\begin{figure}[H]\centering
+  \includegraphics[width=\linewidth]{fig6_maps.png}
+  \caption{一个周期内四个时刻的位移云图。白色虚线是端面下棱边的平均位置；没有颜色的格子是未匹配成功的点，没有插值补上。}\label{fig:maps}
+\end{figure}
+
+\begin{figure}[H]\centering
+  \includegraphics[width=0.82\linewidth]{fig7_ampdev.png}
+  \caption{各测点振幅与中位数（\SI{20.86}{px}）的差。396 个测点中 312 个有足够的有效帧，其中 90\% 在 20.71--20.96\,px 之间。}\label{fig:dev}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{端面整体上下平移。}每个时刻的颜色都是均匀的，各点振幅只差约 1\%（图~\ref{fig:dev}）。上部略小、下部略大，约差 \SI{0.2}{px}，原因未确定，不作为物理现象解读。
+  \item \textbf{符合弯曲模态，不是扭转模态。}扭转时，短边上各点的振幅与到中点的距离成正比。7 个子区横跨 \SI{600}{px}，以端面高度约 \SI{312}{px} 对应 2\,mm 估算，约为 4\,mm。短边一半长 35\,mm，如果是扭转，这 4\,mm 内的振幅至少会差约 10\%，而实测只差 0.35\%。
+  \item \textbf{范围限制。}画面只拍到短边上很窄的一段，因此本次数据不能给出整条短边或整块板的振型。
+\end{itemize}
+
+\subsection{过渡过程与固有频率}\label{sec:transient}
+
+录像开头振幅不稳定：先升到约 \SI{26.7}{px}，再降到约 \SI{19.9}{px}，约 \SI{0.6}{s} 后趋于平稳（图~\ref{fig:env}）。这种起伏符合“激励频率的振动”与“正在衰减的固有频率振动”叠加的特征：二者相差约 \SI{2.3}{Hz}，大约每隔 \SI{0.45}{s} 加强一次。激励接通或改变的时刻不在保存的录像内，\todo{确认触发前后对信号发生器做了什么操作}。
+
+\begin{figure}[H]\centering
+  \includegraphics[width=0.88\linewidth]{fig4_envelope.png}
+  \caption{\SI{1001}{Hz} 振幅随时间的变化。蓝线为用第 0--8000 帧拟合的过渡段模型。}\label{fig:env}
+\end{figure}
+
+用下式拟合，其中 $f_d$ 是激励频率，$f_n$ 是固有频率，$\tau$ 是衰减时间：
+\[ y(t)=\underbrace{A\cos(2\pi f_dt+\alpha)}_{\text{稳态，允许缓慢变化}}+\underbrace{B\,e^{-t/\tau}\cos(2\pi f_nt+\beta)}_{\text{衰减的自由振动}},\qquad Q=\pi f_n\tau . \]
+
+\begin{table}[H]\centering\small
+  \caption{取不同时间段的拟合结果}\label{tab:transient}
+  \begin{tabular}{@{}ccccc@{}}
+    \toprule
+    使用的帧 & $f_n$ (Hz) & $\tau$ (s) & $Q$ & 拟合残差 (px) \\ \midrule
+    0--4000 & 998.82 & 0.160 & 501 & 0.52 \\
+    0--8000 & 998.81 & 0.152 & 477 & 0.42 \\
+    300--6000 & 998.56 & 0.145 & 455 & 0.30 \\
+    600--6000 & 998.67 & 0.195 & 613 & 0.21 \\
+    1000--6000 & 998.89 & 0.180 & 564 & 0.15 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+五种取法得到 $f_n=998.6$--$998.9$\,Hz，相当稳定；$Q=455$--$613$，差别较大。模型与第一个波峰仍差约 1\,px，所以 \textbf{$Q$ 只能作为粗略估计}。可靠的 $f_n$ 和 $Q$ 应由“关掉激励后的自由衰减”录像得到。
+
+%======================================================================
+\section{结果可信度}
+
+\subsection{独立核对}
+
+为确认 DIC 没有系统性错误，用另一种不依赖 DIC 的方法重算全部 9001 帧：把端面每一行的灰度取平均，得到一条上下方向的灰度曲线，再求它相对第 0 帧的平移量。两种方法的位移差标准差为 \SI{0.09}{px}，稳态振幅分别为 \SI{20.74}{px} 和 \SI{20.75}{px}，相差不到 0.1\%。
+
+\subsection{误差来源}
+
+\begin{table}[H]\centering\small
+  \caption{影响振幅的主要因素（估计）}\label{tab:err}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{8.6cm}@{}}
+    \toprule
+    因素 & 大小 & 说明 \\ \midrule
+    振幅随时间缓慢下降 & 约 4\% & 最大的一项，原因未查明。\SI{20.75}{px} 是稳态段的平均值 \\
+    曝光时间 & 约 $-0.6$\% & 曝光期间端面仍在移动，测得的是 60\,\si{\micro\second}\ 内的平均位置，振幅会略微偏小；本报告未修正 \\
+    子区之间的差别 & 0.35\% & 见表~\ref{tab:steady} \\
+    两种方法的差别 & 不到 0.1\% & 见上节 \\
+    静态噪声 & 可忽略 & \SI{1001}{Hz} 处约 \SI{0.00001}{px} \\
+    比例尺 & 未标定 & 目前只有按镜头标称倍率的估计值（§\ref{sec:scale}），换算成实际长度时会成为主要误差之一 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{图像质量}
+
+端面经过中间位置时速度最大，60\,\si{\micro\second}\ 的曝光内会移动约 \SI{7.8}{px}，图像因此变模糊。密集测点的有效率在最高点、最低点接近 100\%，经过中间时降到约 76\%--87\%。另外，散斑中有些黑块宽达 100\,px 左右，子区落在黑块内就几乎没有可匹配的图案。端面图像也偏暗，8 位灰度（满量程 255）中 99\% 的像素不超过 61。
+
+%======================================================================
+\section{讨论}
+
+\subsection{与仿真对比}
+
+有限元给出的目标模态（第一阶对称弯曲）频率为 \SI{1039.2}{Hz}（见 04 报告），本次估计值约 \SI{998.7}{Hz}，\textbf{低 3.9\%}。可能的原因有：实际板厚和材料参数与仿真取值不同、端面贴纸和胶的附加质量、空气的附加质量。其中频率与板厚成正比，如果全部由厚度引起，对应板厚约 1.92\,mm。用千分尺测出实际厚度，就能判断厚度占多少。\todo{实测板厚}
+
+\subsection{激励频率偏离共振峰}
+
+激励频率比估计的固有频率高约 \SI{2.3}{Hz}。按单个共振峰的公式和 $Q=455$--$613$ 粗算，此时的振幅只有峰值的 1/3 到 1/2。也就是说，保持激励大小不变，把频率调到约 \SI{998.7}{Hz}，振幅可能增大到 2--3 倍。这是推算，尚未实验验证；尝试时应先减小激励幅值。
+
+\subsection{换算成实际长度}\label{sec:scale}
+
+实际振幅（mm）$=20.75\times$ 比例尺（mm/px）。比例尺尚未标定，所以前面的结果都以像素给出，下面只作估算。实验前使用的估计值是 5\um/px，方案 05 按 20\um\ 像元计算；而头文件显示本次相机为 v2512，其像元为 28\um，\textbf{5\um/px 不能直接使用}。
+
+比例尺可以用镜头放大倍率粗算：比例尺 = 像元尺寸 $\div$ 放大倍率。装置照片中镜头标签可见“WWK40-100”，按同系列的命名规则推断，标称放大倍率为 4 倍，因此比例尺约为 $28\um\div4=7\um$/px，稳态振幅约为 0.145\,mm（总行程约 0.29\,mm）。用端面高度粗略核对：\SI{312}{px} 按 7\um/px 约为 2.18\,mm，与 2\,mm 板厚加少量纸边相符；按 5\um/px 只有 1.56\,mm，比铝板还薄，不合理。
+
+\textbf{以上是未标定的估计值}，镜头型号尚未确认，镜头与相机之间的转接也可能改变实际倍率。正式结果应使用标定尺：在相同的相机和镜头位置拍一张，直接量出比例尺。\todo{标定尺图像，或确认镜头完整型号}
+
+%======================================================================
+\section{结论}
+
+\begin{enumerate}
+  \item 单目 2D-DIC 在 \SI{4000}{fps}、60\,\si{\micro\second}\ 曝光下能可靠测量约 \SI{1}{kHz} 的端面振动：测得频率 \SI{1001.00}{Hz}，与激励一致；振幅与独立方法相差不到 0.1\%。
+  \item 端面稳态振幅平均为 \SI{20.75}{px}，录像期间缓慢下降约 4\%。画面内的端面整体上下平移，符合弯曲模态，排除扭转模态。
+  \item 固有频率约为 \SI{998.7}{Hz}，比有限元低 3.9\%；$Q$ 约为 450--600，为粗略估计。
+  \item 按镜头标称倍率估算，振幅约为 0.145\,mm；正式数值需要标定比例尺后给出（§\ref{sec:scale}）。
+\end{enumerate}
+
+%======================================================================
+\section{改进建议}
+
+\begin{enumerate}
+  \item \textbf{自由衰减录像（优先）}：先稳定激振，开始录像后关掉信号发生器输出，录 2--3\,s，重复 3 次，可以准确得到 $f_n$ 和 $Q$。
+  \item \textbf{标定比例尺}：每次布置好后拍一张标定尺，之后不再动相机和镜头。
+  \item \textbf{缩短曝光、加强照明}：曝光缩短到 20\,\si{\micro\second}，运动模糊可从约 \SI{7.8}{px} 降到约 \SI{2.6}{px}。进光量减为 1/3，需要相应加强照明。
+  \item \textbf{减小散斑}：黑点在图像里约 5--10\,px 较合适，避免 100\,px 左右的大黑块。
+  \item \textbf{振幅线性检查}：把激励幅值减半、再减半，各录一段，振幅应按同样比例减小。
+  \item \textbf{查明振幅缓慢下降的原因}：延长录像，并同时用示波器记录喇叭两端电压，区分是激励变化还是铝板变化。
+\end{enumerate}
+
+%======================================================================
+\appendix
+\section{待补充清单}
+
+\begin{table}[H]\centering\small
+  \begin{tabular}{@{}c>{\raggedright\arraybackslash}p{8.6cm}>{\raggedright\arraybackslash}p{4.8cm}@{}}
+    \toprule
+    & 内容 & 用在哪里 \\ \midrule
+    $\square$ & 实验人员 & 封面 \\
+    $\square$ & 铝板实测厚度，材料确认 & 表~\ref{tab:params}、与仿真对比 \\
+    $\square$ & 泡沫材质、厚度和实际位置 & 表~\ref{tab:params} \\
+    $\square$ & 散斑纸类型、粘贴方式、尺寸 & 表~\ref{tab:params} \\
+    $\square$ & AFG 输出幅值、功放供电电压、音量档位 & 表~\ref{tab:params} \\
+    $\square$ & 镜头完整型号（标签可见 WWK40-100）、放大倍率、工作距离 & 表~\ref{tab:params}、比例尺 \\
+    $\square$ & LED 光源型号、供电方式 & 表~\ref{tab:params} \\
+    $\square$ & 静态录像时功放是否开着 & 表~\ref{tab:clips} \\
+    $\square$ & 触发前后对信号发生器的操作 & §\ref{sec:transient} \\
+    $\square$ & 标定尺图像（可选，需装置未变动） & §\ref{sec:scale} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{复现方法}
+
+在项目根目录依次运行（\texttt{<…>} 换成实际路径）：
+
+{\small\begin{verbatim}
+# 1. DIC 跟踪（原始图像不在 git 中，约 13 GB）
+python scripts/endface_vibration.py track <1001Hz图像文件夹> --fps 4000 \
+    --face 270 570 --x 330 1030 --subset 101 --step 100 --out f1001_full.npz
+python scripts/endface_vibration.py track <静态图像文件夹> --fps 4000 \
+    --face 248 550 --x 330 1030 --subset 101 --step 100 --out static.npz
+
+# 2. 独立核对（需要原始图像）
+python <本报告文件夹>/check_profile.py <1001Hz图像文件夹>
+
+# 3. 重画全部图，并重新计算报告中的数字（只需 processed/ 中的数据）
+python <本报告文件夹>/make_figures.py
+\end{verbatim}}
+
+报告引用的数字保存在 \texttt{processed/numbers.json}。
+\end{document}
