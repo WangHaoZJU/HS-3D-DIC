@@ -33,6 +33,7 @@ from stereodic.core.status import Status  # noqa: E402
 from stereodic.core.types import ROI  # noqa: E402
 from stereodic.dic.icgn import ICGNOptions  # noqa: E402
 from stereodic.dic.interp import BORDER  # noqa: E402
+from stereodic.dic.shape_functions import from_displacement  # noqa: E402
 from stereodic.dic.temporal import TemporalMatchOptions, TemporalTracker  # noqa: E402
 from stereodic.io.sequence import open_sequence  # noqa: E402
 from stereodic.vibration.harmonic import fit_harmonic, refine_frequency  # noqa: E402
@@ -47,6 +48,20 @@ MIN_VALID_FRACTION = 0.9  # subsets valid in fewer frames than this are dropped 
 def _row_centers(x0: int, x1: int, yc: int, half: int, step: int) -> np.ndarray:
     xs = np.arange(x0 + half, x1 - half + 1, step, dtype=np.float64)
     return np.column_stack([xs, np.full(xs.size, float(yc))])
+
+
+def _coarse_shift(ref: np.ndarray, img: np.ndarray, max_disp: int) -> int:
+    """Integer vertical shift of the face band, from ZNCC of the row-mean profiles.
+
+    `ref` and `img` are the same crop, with `max_disp` spare rows above and below the band.
+    """
+    n = len(ref) - 2 * max_disp
+    r = ref[max_disp : max_disp + n].mean(axis=1)
+    win = np.lib.stride_tricks.sliding_window_view(img.mean(axis=1), n)
+    win = win - win.mean(axis=1, keepdims=True)
+    r = r - r.mean()
+    score = win @ r / np.maximum(np.linalg.norm(win, axis=1) * np.linalg.norm(r), 1e-12)
+    return int(np.argmax(score)) - max_disp
 
 
 def cmd_track(a: argparse.Namespace) -> None:
@@ -68,6 +83,10 @@ def cmd_track(a: argparse.Namespace) -> None:
         print(f"warning: subset {subset} px reaches outside the face band; static background will bias the result")
     if yc - half - pad < 0 or yc + half + pad >= h_img:
         raise SystemExit(f"need >= {pad} px of image above and below the subsets; record a taller ROI")
+    room = min(yc - half - pad, h_img - 1 - (yc + half + pad))
+    max_disp = min(a.max_disp, room)
+    if max_disp < a.max_disp:
+        print(f"note: only {room} px of image left above/below the subsets; --max-disp reduced to {max_disp}")
 
     x0, x1 = a.x if a.x else (0, w_img - 1)
     x0, x1 = max(x0, pad), min(x1, w_img - 1 - pad)
@@ -88,8 +107,8 @@ def cmd_track(a: argparse.Namespace) -> None:
 
     bx0 = max(0, int(np.floor(centers[:, 0].min())) - half - pad)
     bx1 = min(w_img, int(np.ceil(centers[:, 0].max())) + half + pad + 1)
-    by0 = max(0, int(np.floor(centers[:, 1].min())) - half - pad)
-    by1 = min(h_img, int(np.ceil(centers[:, 1].max())) + half + pad + 1)
+    by0 = max(0, int(np.floor(centers[:, 1].min())) - half - pad - max_disp)
+    by1 = min(h_img, int(np.ceil(centers[:, 1].max())) + half + pad + max_disp + 1)
     roi = ROI(bx0, by0, bx1 - bx0, by1 - by0)
     local = centers - np.array([bx0, by0], dtype=np.float64)
 
@@ -101,7 +120,11 @@ def cmd_track(a: argparse.Namespace) -> None:
         max_znssd=a.max_znssd,
         retry_search_radius=8,
     )
-    tracker = TemporalTracker(seq.read(int(frames[0]), roi).astype(np.float64), local, options, a.backend)
+    ref_img = seq.read(int(frames[0]), roi).astype(np.float64)
+    tracker = TemporalTracker(ref_img, local, options, a.backend)
+    # face rows (with max_disp spare rows each side) and columns inside the crop, for the coarse shift
+    fy = slice(yc - half - pad - max_disp - by0, yc + half + pad + max_disp + 1 - by0)
+    fx = slice(int(local[~is_ref, 0].min()) - half, int(local[~is_ref, 0].max()) + half + 1)
     ok_ref = tracker.refs.status == Status.OK
     print(
         f"{n_total} frames, using {frames.size}; subset {subset} px, {len(face_xy)} face + {len(ref_xy)} ref subsets "
@@ -121,7 +144,12 @@ def cmd_track(a: argparse.Namespace) -> None:
         if k == 0:
             res = tracker.reference_result(idx)
         else:
-            res = tracker.solve_frame(seq.read(idx, roi).astype(np.float64), prev)
+            img = seq.read(idx, roi).astype(np.float64)
+            if max_disp > 0:  # large motion: restart the face subsets from this frame's own coarse shift
+                prev[~is_ref] = from_displacement(
+                    np.tile([0.0, _coarse_shift(ref_img[fy, fx], img[fy, fx], max_disp)], (len(face_xy), 1)), 1
+                )
+            res = tracker.solve_frame(img, prev)
         good = res.status == Status.OK
         prev[good] = res.params[good]
         d = res.xy - local
@@ -132,6 +160,12 @@ def cmd_track(a: argparse.Namespace) -> None:
 
     ok = st == Status.OK
     print(f"valid: {ok[:, ~is_ref].mean() * 100:.1f}% of face subset-frames")
+    oob = np.mean(st[:, ~is_ref] == Status.OUT_OF_BOUNDS) * 100
+    if oob > 1:
+        print(f"warning: {oob:.0f}% left the search area; raise --max-disp (now {max_disp} px)")
+    if np.any(ok[:, ~is_ref]):
+        vf = v[:, ~is_ref]
+        print(f"vertical motion relative to the first frame: {np.nanmin(vf):.1f} .. {np.nanmax(vf):.1f} px")
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(
@@ -622,6 +656,9 @@ def main() -> None:
     tr.add_argument("--start", type=int, default=0, help="first frame (also the DIC reference)")
     tr.add_argument("--stop", type=int, help="stop before this frame")
     tr.add_argument("--every", type=int, default=1, help="use every n-th frame")
+    tr.add_argument(
+        "--max-disp", type=int, default=50, help="largest vertical motion from the first frame, px (default 50)"
+    )
     tr.add_argument("--max-znssd", type=float, default=0.4)
     tr.add_argument("--backend", default="auto")
     tr.add_argument("--out", required=True, help="output .npz")
