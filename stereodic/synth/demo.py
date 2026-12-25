@@ -24,6 +24,7 @@ import json
 import os
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass
+from multiprocessing import get_context
 from pathlib import Path
 from typing import Any
 
@@ -188,7 +189,8 @@ def make_demo_dataset(
     jobs = [(spec, k, str(out / "left"), str(out / "right")) for k in range(spec.n_frames)]
     workers = workers if workers is not None else min(8, os.cpu_count() or 1)
     if workers > 1 and spec.n_frames > 1:
-        with ProcessPoolExecutor(max_workers=workers) as pool:
+        # spawn: numba (GNU OpenMP) kills forked children once the parent has run parallel code
+        with ProcessPoolExecutor(max_workers=workers, mp_context=get_context("spawn")) as pool:
             list(pool.map(_render_frame, jobs, chunksize=max(1, spec.n_frames // (4 * workers))))
     else:
         for j in jobs:
