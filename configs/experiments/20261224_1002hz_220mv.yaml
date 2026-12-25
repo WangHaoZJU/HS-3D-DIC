@@ -1,0 +1,32 @@
+name: 20261224_1002hz_220mv
+description: Aluminium plate, 1002 Hz / 220 mV; v2512 (left) + SH8 (right). Excitation starts near frame 4700.
+
+cameras:
+  left:
+    path: "20261224-ex/振动1002hz-220mv/动态/v2512/Test1/20134 - (从机_1_16"
+    pattern: "*.tif"
+    frame_offset: 2           # measured: Img000002 <-> Camera_1_00001
+  right:
+    path: "20261224-ex/振动1002hz-220mv/动态/sh8/Camera_1_C001H001S0001"
+    pattern: "*.bmp"
+  frame_rate_hz: 4000.0       # from the .chd time stamps; the nominal 5000 in the metadata is wrong
+
+poi_mask: experiments/20261224_1002hz_220mv/poi_mask.png
+frames:
+  start: 0
+  stop: 19999
+  step: 1
+reference_frame: 0            # plate at rest
+
+calibration_file: calibration/calib_20261224_8mm/calibration_refined.h5   # board GC100-9*9-8: 8 mm squares; rotation corrected with scripts/refine_extrinsics.py
+output_file: 20261224_1002hz_220mv_8mm.h5
+
+dic:
+  poi:
+    subset_size: 31
+    step: 12
+  interpolation:
+    prefilter_sigma_px: 1.0       # corrects the interpolation bias (~1.4 % of the field RMS amplitude)
+  stereo:
+    initialization: asift_affine  # views differ by 27 deg plus 21 deg of roll
+    max_znssd: 0.6                 # keeps the far corner, out of focus in the right camera
