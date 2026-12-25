@@ -181,6 +181,15 @@ def open_cameras(cfg: ExperimentConfig):
     return out[0], out[1]
 
 
+def _matching_cameras(cfg: ExperimentConfig):
+    """`open_cameras` with the smoothing used for matching (`dic.interpolation.prefilter_sigma_px`)."""
+    from .io.sequence import SmoothedSequence
+
+    seqs = open_cameras(cfg)
+    sigma = cfg.dic.interpolation.prefilter_sigma_px
+    return tuple(SmoothedSequence(s, sigma) for s in seqs) if sigma > 0 else seqs
+
+
 def camera_timestamps(cfg: ExperimentConfig, side: str, n_frames: int) -> np.ndarray:
     """Timestamps of the first `n_frames` (offset-applied) frames of one camera.
 
@@ -202,7 +211,7 @@ def camera_timestamps(cfg: ExperimentConfig, side: str, n_frames: int) -> np.nda
 
 
 def _read_reference(cfg: ExperimentConfig):
-    seq_l, seq_r = open_cameras(cfg)
+    seq_l, seq_r = _matching_cameras(cfg)
     i = cfg.reference_frame
     if i >= len(seq_l) or i >= len(seq_r):
         raise ValueError(f"reference_frame {i} out of range ({len(seq_l)} / {len(seq_r)} frames)")
@@ -495,7 +504,7 @@ def run_temporal(cfg: ExperimentConfig, force: bool = False, progress: ProgressR
         raise FileNotFoundError(f"stereo output does not exist: {out}; run --stage stereo first")
 
     progress.phase("preparing")
-    seq_l, seq_r = open_cameras(cfg)
+    seq_l, seq_r = _matching_cameras(cfg)
     frame_ids = _selected_frame_indices(cfg, len(seq_l), len(seq_r))
     options = TemporalMatchOptions.from_config(cfg.dic)
     n_params = sf.n_params(options.icgn.shape_order)

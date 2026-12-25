@@ -128,6 +128,35 @@ class OffsetSequence(ImageSequence):
         return self.base._read_full(self.raw_index(index))
 
 
+class SmoothedSequence(ImageSequence):
+    """View of `base` with Gaussian smoothing (float32 frames), applied before any ROI crop."""
+
+    def __init__(self, base: ImageSequence, sigma_px: float) -> None:
+        if sigma_px <= 0:
+            raise ValueError("sigma_px must be positive")
+        self.base = base
+        self.sigma_px = float(sigma_px)
+
+    def __len__(self) -> int:
+        return len(self.base)
+
+    @property
+    def frame_shape(self) -> tuple[int, int]:
+        return self.base.frame_shape
+
+    @property
+    def dtype(self) -> np.dtype:
+        return np.dtype(np.float32)
+
+    def frame_name(self, index: int) -> str:
+        return self.base.frame_name(index)
+
+    def _read_full(self, index: int) -> np.ndarray:
+        import cv2
+
+        return cv2.GaussianBlur(self.base.read(index).astype(np.float32), (0, 0), self.sigma_px)
+
+
 def open_sequence(path: str | Path, pattern: str = "*.tif", frame_offset: int = 0) -> ImageSequence:
     """Open a sequence with the first registered reader that accepts `path` (readers.Reader).
 

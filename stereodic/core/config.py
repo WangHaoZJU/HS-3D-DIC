@@ -40,6 +40,9 @@ class PoiConfig(_Strict):
 
 class InterpolationConfig(_Strict):
     order: Literal[3, 5] = 5  # B01: quintic bias ~4x lower than cubic, ~0.7x throughput
+    # Gaussian smoothing before matching (0 = off). With small sharp speckles the interpolation
+    # makes the sub-pixel displacement gain differ from 1 by a few %; sigma 1 px removes most of it.
+    prefilter_sigma_px: float = Field(0.0, ge=0, le=5)
 
 
 class SolverConfig(_Strict):
@@ -51,7 +54,8 @@ class SolverConfig(_Strict):
 
 class StereoConfig(_Strict):
     shape_order: Literal[1, 2] = 2
-    initialization: Literal["sift_affine"] = "sift_affine"
+    # asift_affine: affine SIFT for views too different for plain SIFT (large angle plus camera roll)
+    initialization: Literal["sift_affine", "asift_affine"] = "sift_affine"
     reliability_guided: bool = True
     max_znssd: float = Field(0.4, gt=0, le=4)  # HIGH_RESIDUAL above (ZNSSD = 2 (1 - ZNCC))
     max_reprojection_px: float = Field(0.5, gt=0)  # GEOMETRY_INCONSISTENT above (needs calibration)
@@ -242,7 +246,7 @@ def load_experiment(
 
 # Fields added after results already existed: left out of hashes while at their default,
 # so adding them does not invalidate earlier results.
-_HASH_OMIT_DEFAULTS: dict[str, Any] = {"frame_offset": 0, "exclude_views": []}
+_HASH_OMIT_DEFAULTS: dict[str, Any] = {"frame_offset": 0, "exclude_views": [], "prefilter_sigma_px": 0.0}
 
 
 def _strip_new_defaults(data: Any) -> Any:

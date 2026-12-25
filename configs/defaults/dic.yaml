@@ -6,6 +6,7 @@ poi:
   step: 5                # px
 interpolation:
   order: 5               # B-spline order: 3 | 5 (B01: quintic bias ~4x lower)
+  prefilter_sigma_px: 0  # Gaussian smoothing before matching, 0 = off (1 px for small sharp speckles)
 solver:
   max_iterations: 50
   convergence_threshold_px: 0.001

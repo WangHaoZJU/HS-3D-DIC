@@ -46,6 +46,7 @@ class StereoMatchOptions:
     sift_ratio: float = 0.75
     epipolar_threshold_px: float = 1.5
     reliability_guided: bool = True
+    initialization: str = "sift_affine"  # "sift_affine" | "asift_affine"
 
 
 @dataclass
@@ -92,19 +93,31 @@ def sift_matches(
     epipolar_threshold_px: float = 1.5,
     mask_left: np.ndarray | None = None,
     sensor_origins: tuple[np.ndarray, np.ndarray] | None = None,
+    affine: bool = False,
 ) -> FeatureMatches:
     """SIFT correspondences left -> right, filtered by the ratio test and epipolar geometry.
+
+    affine: detect on simulated oblique views as well (ASIFT). Slower (seconds), but finds
+    matches where the viewing directions differ too much for plain SIFT.
 
     sensor_origins: (left, right) offsets of the image windows on the calibrated sensors,
     added before applying the calibration. Returned points are image coordinates.
     """
-    sift = cv2.SIFT_create()
     m8 = None if mask_left is None else np.asarray(mask_left, dtype=np.uint8) * 255
-    kl, dl = sift.detectAndCompute(to_uint8(left), m8)
-    kr, dr = sift.detectAndCompute(to_uint8(right), None)
+    a8, b8 = to_uint8(left), to_uint8(right)
+    if affine:
+        clahe = cv2.createCLAHE(3.0, (8, 8))
+        a8, b8 = clahe.apply(a8), clahe.apply(b8)
+        sift = cv2.AffineFeature_create(cv2.SIFT_create(4000, contrastThreshold=0.02), 3, 0)
+        matcher = cv2.FlannBasedMatcher({"algorithm": 1, "trees": 4}, {"checks": 64})  # ~10^5 descriptors
+    else:
+        sift = cv2.SIFT_create()
+        matcher = cv2.BFMatcher(cv2.NORM_L2)
+    kl, dl = sift.detectAndCompute(a8, m8)
+    kr, dr = sift.detectAndCompute(b8, None)
     if dl is None or dr is None or len(kl) < 8 or len(kr) < 8:
         return FeatureMatches(np.zeros((0, 2)), np.zeros((0, 2)), 0)
-    knn = cv2.BFMatcher(cv2.NORM_L2).knnMatch(dl, dr, k=2)
+    knn = matcher.knnMatch(dl, dr, k=2)
     good = [m[0] for m in knn if len(m) == 2 and m[0].distance < ratio * m[1].distance]
     a = np.array([kl[m.queryIdx].pt for m in good], dtype=np.float64).reshape(-1, 2)
     b = np.array([kr[m.trainIdx].pt for m in good], dtype=np.float64).reshape(-1, 2)
@@ -191,7 +204,8 @@ def stereo_match(
     n = len(pois)
 
     matches = sift_matches(
-        left, right, calib, options.sift_ratio, options.epipolar_threshold_px, mask_left, sensor_origins
+        left, right, calib, options.sift_ratio, options.epipolar_threshold_px, mask_left, sensor_origins,
+        affine=options.initialization == "asift_affine",
     )
     guess, n_in = local_affine_guess(pois.xy, matches, options.seed_radius_px, options.min_seed_matches, order)
     has_guess = np.all(np.isfinite(guess), axis=1) & (refs.status == Status.OK)
@@ -258,4 +272,5 @@ def options_from_config(cfg) -> StereoMatchOptions:
         max_znssd=cfg.stereo.max_znssd,
         seed_radius_px=cfg.stereo.seed_radius_px,
         reliability_guided=cfg.stereo.reliability_guided,
+        initialization=cfg.stereo.initialization,
     )
