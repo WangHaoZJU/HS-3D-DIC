@@ -1,5 +1,6 @@
 % 编译：latexmk -xelatex report.tex
-% 初稿。红色【待补充】处需要实验人员填写，附录 A 有汇总清单。
+% 红色【待补充】处需要实验人员填写。
+% 图和数字：单目部分由 make_figures.py 生成，双目部分由 make_figures_3d.py 生成。
 \documentclass[11pt,a4paper]{ctexart}
 \usepackage[margin=2.5cm]{geometry}
 \usepackage{graphicx,booktabs,array,amsmath,amssymb,siunitx,float,caption,enumitem,xcolor}
@@ -20,7 +21,7 @@
 \newcommand{\todo}[1]{\textcolor{red}{【待补充：#1】}}
 \newcommand{\um}{\,\si{\micro\metre}}
 
-\title{铝板端面振动的单目 3D-DIC 测量技术报告}
+\title{铝板声激励振动的单目与双目 DIC 测量技术报告}
 
 
 
@@ -65,6 +66,16 @@ $1000\,\mathrm{Hz}$ 的高频振动实验条件，开展基于数字图像相关
 通过时域和频域分析，获取振动频率、振幅及位移场的空间
 分布特征，实现对被测物体振动响应的测量。
 
+\subsection{双目 3D-DIC 原理}\label{sec:principle3d}
+
+单目 DIC 只能得到平行于相机靶面的位移。双目 3D-DIC 用两台相机从不同方向同时拍摄同一表面，先在左右图像之间匹配同一个物点，再按标定得到的相机参数做三角测量，求出该点的空间坐标。
+
+以左相机坐标系为世界坐标系，空间点 $\mathbf X$ 在左右图像上的像点 $\mathbf x_L$、$\mathbf x_R$ 满足
+\[ s_L\tilde{\mathbf x}_L=\mathbf K_L\,[\,\mathbf I\mid\mathbf 0\,]\,\tilde{\mathbf X},\qquad
+   s_R\tilde{\mathbf x}_R=\mathbf K_R\,[\,\mathbf R\mid\mathbf t\,]\,\tilde{\mathbf X}, \]
+其中 $\mathbf K$ 为相机内参，$\mathbf R$、$\mathbf t$ 为右相机相对左相机的旋转和平移（外参），$s$ 为比例因子，镜头畸变另行修正。对每一帧求出 $\mathbf X(t)$，减去参考帧的坐标即得三维位移 $\mathbf U(t)=\mathbf X(t)-\mathbf X(0)$，再投影到板面法线方向 $\mathbf n$，得到法向（离面）位移
+\[ w(t)=\mathbf U(t)\cdot\mathbf n . \]
+
 \subsection{声激励下的受迫振动}
 
 声源产生的周期性声压作用于铝板表面，使铝板在交变载荷作用下
@@ -74,26 +85,26 @@ $1000\,\mathrm{Hz}$ 的高频振动实验条件，开展基于数字图像相关
 %======================================================================
 \section{实验装置}
 
-\subsection{总体布置}
+\subsection{单目端面测量装置}
 
-实验装置如图~\ref{fig:photo}，各部分的关系见图~\ref{fig:setup}。铝板放在 4 块软泡沫垫上，喇叭装在下方的 3D 打印障板中，以声压激振，与铝板不接触。障板固定在位移台上，位移台装在光学平台上，用来调节铝板相对镜头的位置。相机和远心镜头正对贴有散斑纸的短边端面，LED 光源在相机一侧的上方，斜向下照亮端面。
+单目实验装置如图~\ref{fig:photo}，各部分的关系见图~\ref{fig:setup}。铝板放在 4 块软泡沫垫上，喇叭装在下方的 3D 打印障板中，以声压激振，与铝板不接触。障板固定在位移台上，位移台装在光学平台上，用来调节铝板相对镜头的位置。相机和远心镜头正对贴有散斑纸的短边端面，LED 光源在相机一侧的上方，斜向下照亮端面。
 
 \begin{figure}[H]\centering
   \includegraphics[width=\linewidth]{fig1_photo.pdf}
-  \caption{实验装置照片。左上小图为铝板近景，短边端面上贴有散斑纸；左下小图为装在障板下方的喇叭。}\label{fig:photo}
+  \caption{单目实验装置照片。左上小图为铝板近景，短边端面上贴有散斑纸；左下小图为装在障板下方的喇叭。}\label{fig:photo}
 \end{figure}
 
 \begin{figure}[H]\centering
   \includegraphics[width=0.86\linewidth]{fig1_setup.png}
-  \caption{装置示意图（侧视，不按比例）。}\label{fig:setup}
+  \caption{单目装置示意图（侧视，不按比例）。}\label{fig:setup}
 \end{figure}
 
-\subsection{设备与参数}
+\subsection{单目实验的设备与参数}
 
-表~\ref{tab:params} 中，相机型号、帧率、曝光、帧数和触发时间读自相机导出的头文件，镜头型号读自装置照片中的标签，其余来自实验方案或待补充。
+表~\ref{tab:params} 中，相机型号、帧率、曝光、帧数和触发时间读自相机导出的头文件，镜头型号读自装置照片中的标签，其余来自实验方案。
 
 \begin{table}[H]\centering\small
-  \caption{设备与参数}\label{tab:params}
+  \caption{单目实验的设备与参数}\label{tab:params}
   \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{12.6cm}@{}}
     \toprule
     项目 & 内容 \\ \midrule
@@ -112,10 +123,45 @@ $1000\,\mathrm{Hz}$ 的高频振动实验条件，开展基于数字图像相关
 \end{table}
 
 
+\subsection{双目 3D-DIC 测量装置}
+
+双目实验装置如图~\ref{fig:setup3d}。铝板仍放在 3D 打印障板上方，散斑面朝上，由下方的喇叭以声压激振。两台高速相机并排安装在光学平台上，从斜上方拍摄板面，光轴夹角约 27.5°；LED 光源在另一侧照亮板面。两台相机由同一台时序控制器触发，同步采集。
+
+\begin{figure}[H]\centering
+  \includegraphics[width=0.92\linewidth]{fig8_stereo_setup.jpg}
+  \caption{双目 3D-DIC 实验装置。近处为左相机（Phantom v2512），远处为右相机（SH8）。}\label{fig:setup3d}
+\end{figure}
+
+\subsection{双目实验的设备与参数}
+
+表~\ref{tab:params3d} 中，相机型号、分辨率、曝光和帧数读自相机导出的头文件，帧率由左相机的逐帧时间戳算出（平均 \SI{3999.86}{fps}，计算频率时用此值），几何参数来自标定（§\ref{sec:calib}）。
+
+\begin{table}[H]\centering\small
+  \caption{双目实验的设备与参数}\label{tab:params3d}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{12.6cm}@{}}
+    \toprule
+    项目 & 内容 \\ \midrule
+    铝板、支承等 & 铝板、支承、障板和激振设备同表~\ref{tab:params} \\
+    散斑 & 板面黑色圆点散斑，白色底；\todo{制作方式和点径} \\
+    激励信号 & 正弦波，\SI{1002}{Hz}，\SI{220}{mV} \\
+    左相机 & Phantom v2512，1280\,×\,800\,px，导出为 8 位 TIFF \\
+    右相机 & SH8-125-M-512，1280\,×\,1024\,px，导出为 8 位 BMP \\
+    镜头 & \todo{两台相机的镜头型号、焦距和光圈} \\
+    同步 & TDG-VII 时序控制器，触发两台相机 \\
+    帧率、曝光 & \SI{4000}{fps}，两台相机均为 20\,\si{\micro\second} \\
+    录像 & 静态 5099 对图像（\SI{1.27}{s}）；\SI{1002}{Hz} 激振 19999 对图像（\SI{5.0}{s}），喇叭在约 \SI{1.17}{s} 时开始激振 \\
+    标定板 & 棋盘格 GC100-9*9-8，9\,×\,9 格，方格边长 \SI{8}{mm}，内角点 8\,×\,8 \\
+    基线、光轴夹角 & \SI{230.3}{mm}，27.5° \\
+    工作距离 & 左相机约 \SI{503}{mm}，右相机约 \SI{531}{mm}（到测区中心） \\
+    等效像素 & 左相机约 \SI{0.114}{mm/px}，右相机约 \SI{0.085}{mm/px}（测区平均，垂直于光轴） \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
 %======================================================================
 \section{数据处理}\label{sec:method}
 
-\subsection{DIC 计算}
+\subsection{单目 DIC 计算}
 
 用项目自编程序 \texttt{scripts/endface\_vibration.py} 计算。7 个子区沿端面排成一行，如图~\ref{fig:subsets}，参数见表~\ref{tab:dic}。
 
@@ -125,7 +171,7 @@ $1000\,\mathrm{Hz}$ 的高频振动实验条件，开展基于数字图像相关
 \end{figure}
 
 \begin{table}[H]\centering\small
-  \caption{DIC 参数}\label{tab:dic}
+  \caption{单目 DIC 参数}\label{tab:dic}
   \begin{tabular}{@{}ll@{}}
     \toprule
     参数 & 取值 \\ \midrule
@@ -141,14 +187,65 @@ $1000\,\mathrm{Hz}$ 的高频振动实验条件，开展基于数字图像相关
 
 最后一项是针对本次数据增加的。端面相邻两帧最多移动约 \SI{38}{px}，直接用上一帧的结果作初值时，大部分子区会跟丢；加入整体移动量估计后，有效率为 99.4\%。
 
-\subsection{振幅和频率}\label{sec:fit}
+\subsection{单目数据的振幅和频率}\label{sec:fit}
 
 把 7 个子区的位移平均，对稳态段做最小二乘正弦拟合：
 \[ y(t)=y_0+a\cos(2\pi ft)+b\sin(2\pi ft),\qquad A=\sqrt{a^2+b^2}. \]
 $A$ 就是振幅，即从中间位置到最高点的距离；最高点到最低点的总行程是 $2A$。录像前 2500 帧（\SI{0.625}{s}）振幅仍在变化，稳态分析只用此后的 6501 帧。
 
+\subsection{双目标定}\label{sec:calib}
+
+在测区内改变棋盘格的位置和姿态，两台相机以 \SI{100}{fps} 同步录像，从中选出 118 对清晰、姿态分散的图像做标定，另留 80 对不参与标定，只用于检验。标定图像和铝板参考图像见图~\ref{fig:images}，结果见表~\ref{tab:calib}。标定板有一个角点印刷有缺陷，已自动剔除。
+
+标定之后到正式录像之间，两台相机的相对方向有约 0.006° 的微小变化，使左右匹配点出现 \SI{-0.46}{px} 的固定极线偏差。用录像中 16 帧散斑图像的匹配点微调外参的旋转后，在另外 16 帧上检验，偏差降到 \SI{-0.01}{px}。
+
+\begin{figure}[H]\centering
+  \includegraphics[width=0.80\linewidth]{fig9_stereo_images.jpg}
+  \caption{双目图像。(a)(b) 同一时刻的标定图像，红色十字为识别出的内角点；(c)(d) 铝板参考图像，橙色点为全程有效的 1390 个测点。板的远端在右相机中失焦，部分点没有结果。}\label{fig:images}
+\end{figure}
+
+\begin{table}[H]\centering\small
+  \caption{双目标定结果}\label{tab:calib}
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    项目 & 结果 \\ \midrule
+    重投影误差（均方根） & \SI{0.078}{px} \\
+    等效焦距 $f_x$、$f_y$ & 左 4423.4、4419.1\,px；右 6266.2、6259.7\,px \\
+    检验图像的方格边长误差（均方根） & \SI{0.011}{mm} \\
+    检验图像的标定板平面度（均方根） & \SI{0.010}{mm} \\
+    检验图像的极线误差（均方根） & \SI{0.043}{px} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{双目帧对齐}
+
+两台相机导出图像的起始编号不同，需要先确定左右图像的对应关系。振动录像中，左相机的 \texttt{Img000002} 对应右相机的 \texttt{Camera\_1\_00001}，全程没有丢帧。这一关系由三种方法分别得到，结果一致：\SI{1002}{Hz} 振动的相位、光源亮度的波动，以及激振开始的时刻。
+
+\subsection{三维位移计算}
+
+用项目自编程序 \texttt{scripts/run\_dic.py} 计算，参数见表~\ref{tab:dic3d}。先在参考帧上匹配左右图像，得到各测点的初始三维坐标；再在左右图像中分别跟踪每个测点，逐帧做三角测量。
+
+\begin{table}[H]\centering\small
+  \caption{双目 3D-DIC 参数}\label{tab:dic3d}
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    参数 & 取值 \\ \midrule
+    子区大小、测点间距 & 31\,×\,31\,px，间距 12\,px（左图约合 3.5\,mm 和 1.4\,mm） \\
+    左右匹配 & 仿射 SIFT 给初值，IC-GN，二阶形函数 \\
+    时间跟踪 & IC-GN，一阶形函数，参考帧为第 0 帧（激振前） \\
+    灰度插值 & 五次 B 样条，匹配前做标准差 1\,px 的高斯平滑 \\
+    有效判据 & 迭代收敛，匹配误差和重投影误差不超过阈值 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+匹配前的平滑用来减小亚像素插值误差。不做平滑时，全场均方根振幅会偏低约 1.4\%。
+
+各测点的 \SI{1002}{Hz} 振幅和相位由稳态段（\SI{1.5}{s} 以后，13999 帧）的频谱分析得到。每个周期只有约 4 帧，因此一个周期内的位移场是把稳态帧按振动相位分成 48 组、每组约 290 帧取平均得到的，并去除了低频晃动。
+
 %======================================================================
-\section{结果}
+\section{单目端面测量结果}
 
 \subsection{静态噪声}
 
@@ -232,16 +329,118 @@ $A$ 就是振幅，即从中间位置到最高点的距离；最高点到最低�
 五种取法得到 $f_n=998.6$--$998.9$\,Hz，相当稳定；$Q=455$--$613$，差别较大。模型与第一个波峰仍差约 1\,px，所以 \textbf{$Q$ 只能作为粗略估计}。可靠的 $f_n$ 和 $Q$ 应由“关掉激励后的自由衰减”录像得到。
 
 %======================================================================
+\section{双目 3D-DIC 测量结果}
+
+\subsection{静态噪声}
+
+静态录像中，\SI{1002}{Hz} 处的法向振幅读数为 \SI{0.036}{\micro\metre}（全场均方根），95\% 的测点低于 \SI{0.073}{\micro\metre}，远小于激振时的振幅。各测点法向位移的标准差约为 \SI{3.8}{\micro\metre}，主要来自几十赫兹以下的低频晃动（图~\ref{fig:spec3d}(a)），不影响 \SI{1002}{Hz} 的结果，但低频位移不能按同样的精度解读。
+
+\subsection{稳态振动}
+
+\begin{table}[H]\centering\small
+  \caption{\SI{1002}{Hz} 稳态结果（法向位移）}\label{tab:steady3d}
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    项目 & 结果 \\ \midrule
+    全程有效的测点 & 1390 个，覆盖距前边缘 5--87\,mm 的区域 \\
+    重投影误差（中位数） & \SI{0.029}{px} \\
+    振动频率 & \SI{1002.00}{Hz} \\
+    测区内最大振幅 & \textbf{23.7\,±\,0.6\um}（$k=2$），距前边缘 \SI{5.6}{mm} 处 \\
+    全场均方根振幅 & 12.4\um \\
+    板中心振幅 & 15.2\um，与前边缘反相 \\
+    各点相位 & 同相或反相，偏离部分的能量仅占 0.02\% \\
+    前后两半时段的振型一致性 & MAC\,=\,0.99999 \\
+    每 \SI{0.5}{s} 一段的均方根振幅 & 从 13.0\um\ 缓慢降到 12.0\um \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]\centering
+  \includegraphics[width=0.96\linewidth]{fig11_stereo_spectrum.png}
+  \caption{(a) 法向位移频谱（对数坐标），激振和静态两段录像的差别集中在 \SI{1002}{Hz} 和低频晃动；(b) 起振过程。}\label{fig:spec3d}
+\end{figure}
+
+\subsection{振型及与理论的对比}\label{sec:mode3d}
+
+实测振型如图~\ref{fig:mode3d}(a)。板的两端与中部反相，有两条横跨板宽、略微弯曲的节线，是第一阶对称弯曲模态。把自由矩形薄板的理论振型按振幅和微小位置偏移拟合到实测数据，得到：
+
+\begin{itemize}
+  \item 实测振型与理论振型的模态置信准则 MAC\,=\,0.9998（1 表示形状完全相同），全场差值的均方根为 0.17\um，约为最大振幅的 0.7\%。
+  \item 板中线上的两条节线实测在距前边缘 24.7\,mm 和 75.9\,mm 处，理论值为 24.5\,mm 和 75.5\,mm；两线间距实测 51.2\,mm，理论 51.0\,mm。
+  \item 测区没有覆盖到板边。按理论振型外推，短边中点的振幅约为 \textbf{32\um}。这是推算值，不是直接测量结果。
+\end{itemize}
+
+\begin{figure}[H]\centering
+  \includegraphics[width=0.96\linewidth]{fig10_stereo_mode.png}
+  \caption{法向振型。(a) 实测；(b) 自由矩形薄板的理论振型，振幅按实测拟合，虚线为测区范围；(c) 实测减理论，注意色标范围不同。黑线为节线，灰框为 100\,×\,70\,mm 的板边，空白处没有测点。}\label{fig:mode3d}
+\end{figure}
+
+\subsection{一个周期内的位移场}
+
+图~\ref{fig:cycle3d} 是一个周期内八个时刻的法向位移，完整动画见附件 \texttt{stereo\_vibration.gif}。节线位置在整个周期内不变，经过平衡位置时全场位移同时接近零，说明振动是驻波形式的单一模态。图~\ref{fig:profile3d} 是最大测点的波形和板中线的弯曲形状。
+
+\begin{figure}[H]\centering
+  \includegraphics[width=0.96\linewidth]{fig12_stereo_cycle.png}
+  \caption{一个周期（$T=\SI{0.998}{ms}$）内八个时刻的法向位移，由不同周期的同相位帧平均得到。}\label{fig:cycle3d}
+\end{figure}
+
+\begin{figure}[H]\centering
+  \includegraphics[width=0.96\linewidth]{fig13_stereo_profile.png}
+  \caption{(a) 振幅最大测点的波形，橙色点为按相位排列的单帧测量值；(b) 板中线的振型与理论曲线。}\label{fig:profile3d}
+\end{figure}
+
+\subsection{起振过程与固有频率}
+
+本次录像包含了激振开始的时刻。激振在约 \SI{1.17}{s} 开始，最大测点的振幅先冲到约 43\um，再以约 \SI{5.2}{Hz} 起伏并逐渐平稳（图~\ref{fig:spec3d}(b)）。用 §\ref{sec:transient} 的模型拟合，结果见表~\ref{tab:transient3d}。
+
+\begin{table}[H]\centering\small
+  \caption{双目数据取不同时间段的拟合结果}\label{tab:transient3d}
+  \begin{tabular}{@{}ccccc@{}}
+    \toprule
+    使用的帧 & $f_n$ (Hz) & $\tau$ (s) & $Q$ & 拟合残差 (\si{\micro\metre}) \\ \midrule
+    4760--8000 & 996.76 & 0.267 & 836 & 1.3 \\
+    4760--12000 & 996.76 & 0.267 & 836 & 1.5 \\
+    4760--16000 & 996.76 & 0.267 & 837 & 1.6 \\
+    5200--12000 & 996.78 & 0.269 & 841 & 1.5 \\
+    5600--12000 & 996.78 & 0.269 & 844 & 1.4 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+五种取法的结果很接近：$f_n=\SI{996.8}{Hz}$，$Q\approx840$（阻尼比约 0.06\%）。激励频率比固有频率高约 \SI{5.2}{Hz}，没有工作在共振峰上。
+
+\subsection{与单目结果的对比}
+
+\begin{table}[H]\centering\small
+  \caption{两组实验的对比}\label{tab:compare}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    项目 & 单目端面测量 & 双目 3D-DIC \\ \midrule
+    激励 & \SI{1001}{Hz}，\SI{200}{mV} & \SI{1002}{Hz}，\SI{220}{mV} \\
+    固有频率 $f_n$ & 998.6--998.9\,Hz & \SI{996.8}{Hz} \\
+    与有限元（\SI{1039.2}{Hz}）相比 & 低 3.9\% & 低 4.1\% \\
+    $Q$ & 455--613（粗略） & 836--844 \\
+    短边振幅 & \SI{20.75}{px}，按标称倍率约 145\um & 约 32\um（按理论振型外推） \\
+    振动形式 & 端面整体平移，符合弯曲模态 & 第一阶对称弯曲模态 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+两组实验的固有频率相差约 \SI{2}{Hz}（0.2\%），振动形式一致。两次实验的散斑和重新放置后的支承状态可能不同，会引起这种量级的频率差，但本次没有单独验证。
+
+短边振幅相差约 4.5 倍，\textbf{不能直接比较}：两次实验不是同时进行的，激励条件不同，单目结果的比例尺也没有标定。按单自由度共振公式粗算，激励频率偏离共振的程度和信号幅值的差别约能解释 1.9 倍，其余约 2.3 倍的差别原因未查明，可能与功放增益、喇叭到板的距离等有关。要直接比较，应在同一次激振中同时测量。
+
+%======================================================================
 \section{结果可信度}
 
-\subsection{独立核对}
+\subsection{单目结果的独立核对}
 
 为确认 DIC 没有系统性错误，用另一种不依赖 DIC 的方法重算全部 9001 帧：把端面每一行的灰度取平均，得到一条上下方向的灰度曲线，再求它相对第 0 帧的平移量。两种方法的位移差标准差为 \SI{0.09}{px}，稳态振幅分别为 \SI{20.74}{px} 和 \SI{20.75}{px}，相差不到 0.1\%。
 
-\subsection{误差来源}
+\subsection{单目结果的误差来源}
 
 \begin{table}[H]\centering\small
-  \caption{影响振幅的主要因素（估计）}\label{tab:err}
+  \caption{影响单目振幅的主要因素（估计）}\label{tab:err}
   \begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{8.6cm}@{}}
     \toprule
     因素 & 大小 & 说明 \\ \midrule
@@ -250,16 +449,54 @@ $A$ 就是振幅，即从中间位置到最高点的距离；最高点到最低�
     子区之间的差别 & 0.35\% & 见表~\ref{tab:steady} \\
     两种方法的差别 & 不到 0.1\% & 见上节 \\
     静态噪声 & 可忽略 & \SI{1001}{Hz} 处约 \SI{0.00001}{px} \\
-    比例尺 & 未标定 & 目前只有按镜头标称倍率的估计值（§\ref{sec:scale}），换算成实际长度时会成为主要误差之一 \\
+    比例尺 & 未标定 & 按镜头标称倍率 4 倍和像元 28\um\ 估算约为 7\um/px，换算成实际长度时会成为主要误差之一 \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-\subsection{图像质量}
+\subsection{单目图像质量}
 
 端面经过中间位置时速度最大，60\,\si{\micro\second}\ 的曝光内会移动约 \SI{7.8}{px}，图像因此变模糊。密集测点的有效率在最高点、最低点接近 100\%，经过中间时降到约 76\%--87\%。另外，散斑中有些黑块宽达 100\,px 左右，子区落在黑块内就几乎没有可匹配的图案。端面图像也偏暗，8 位灰度（满量程 255）中 99\% 的像素不超过 61。
 
-%======================================================================
+\subsection{双目结果的尺度核对}
+
+双目结果的长度单位由标定板的方格边长决定，因此用三个已知尺寸独立检查，结果见表~\ref{tab:scale}。板长和螺钉中心距的相对偏差约为 0.3\%；板宽偏差较大，可能来自边缘的人工取点，也可能是实物宽度与标称值不同，需用卡尺核实。
+
+\begin{table}[H]\centering\small
+  \caption{已知尺寸核对}\label{tab:scale}
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    尺寸 & 重建值 (mm) & 参考值 (mm) & 相对偏差 \\ \midrule
+    铝板长边 & 100.3 & 100（标称） & $+0.3$\% \\
+    铝板短边 & 70.8 & 70（标称） & $+1.2$\% \\
+    障板螺钉中心距 & 83.2 & 83（设计） & $+0.3$\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{双目结果的误差来源}
+
+最大振幅的不确定度见表~\ref{tab:err3d}。曝光时间 20\,\si{\micro\second}\ 使振幅偏小不到 0.1\%，可以忽略。振幅在录像期间缓慢下降约 8\%，与单目实验中的现象类似，原因未查明；表~\ref{tab:steady3d} 中的振幅是稳态段的平均值，这一变化没有计入不确定度。
+
+\begin{table}[H]\centering\small
+  \caption{双目最大振幅的标准不确定度}\label{tab:err3d}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{8.8cm}@{}}
+    \toprule
+    因素 & 大小 & 说明 \\ \midrule
+    左右相机振幅不一致 & 1.0\% & 右相机测得的运动比左相机小约 3.4\%，原因未查明，按可能的影响范围计入 \\
+    相机随激振的微小运动 & 0.7\% & 由障板表面的点在 \SI{1002}{Hz} 处的读数估计 \\
+    子区大小 & 0.35\% & 比较 21、31、45\,px 三种子区 \\
+    尺度 & 0.2\% & 按表~\ref{tab:scale} 中板长和螺钉中心距的偏差估计 \\
+    光轴夹角变化 & 0.15\% & 假设标定后的变化不超过 0.05° \\
+    标定重复性、随机噪声 & 小于 0.1\% & 标定图像重抽样；静态录像 \\ \midrule
+    合成标准不确定度 & 1.3\% & 扩展不确定度（$k=2$）约 2.6\%，即 0.6\um \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{双目测量的范围限制}
+
+板的远端超出右相机的景深，图像模糊，右侧远角没有有效测点，邻近测点的重投影误差约为其他点的 4 倍。为保证子区完整，板边约 5\,mm 内也没有测点，因此短边上的最大振幅没有直接测到。
 
 %======================================================================
 \section{结论}
@@ -267,8 +504,11 @@ $A$ 就是振幅，即从中间位置到最高点的距离；最高点到最低�
 \begin{enumerate}
   \item 单目 2D-DIC 在 \SI{4000}{fps}、60\,\si{\micro\second}\ 曝光下能可靠测量约 \SI{1}{kHz} 的端面振动：测得频率 \SI{1001.00}{Hz}，与激励一致；振幅与独立方法相差不到 0.1\%。
   \item 端面稳态振幅平均为 \SI{20.75}{px}，录像期间缓慢下降约 4\%。画面内的端面整体上下平移，符合弯曲模态，排除扭转模态。
-  \item 固有频率约为 \SI{998.7}{Hz}，比有限元低 3.9\%；$Q$ 约为 450--600，为粗略估计。
-  \item 按镜头标称倍率估算，振幅约为 0.145\,mm；正式数值需要标定比例尺后给出。
+  \item 由单目数据估计的固有频率约为 \SI{998.7}{Hz}，比有限元（\SI{1039.2}{Hz}）低 3.9\%；$Q$ 约为 450--600，为粗略估计。
+  \item 按镜头标称倍率估算，单目实验的端面振幅约为 0.145\,mm；正式数值需要标定比例尺后给出。
+  \item 双目 3D-DIC 在 \SI{4000}{fps}、20\,\si{\micro\second}\ 曝光下测得了 1390 个点的三维位移。\SI{1002}{Hz} 激振下，测区内最大法向振幅为 23.7\,±\,0.6\um（$k=2$），该频率处的噪声约为 0.04\um。
+  \item 实测振型为第一阶对称弯曲模态，与自由薄板理论的 MAC 为 0.9998，节线间距相差约 0.4\%。按理论振型外推，短边中点振幅约为 32\um。
+  \item 由双目起振过程得到固有频率 \SI{996.8}{Hz}、$Q\approx840$，比有限元低 4.1\%，与单目结果相差约 \SI{2}{Hz}。
 \end{enumerate}
 
 %======================================================================
